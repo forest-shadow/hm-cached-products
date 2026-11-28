@@ -25,3 +25,8 @@ tasks:
     desc: stop local dev environment
     cmds:
       - docker compose --profile dev down
+
+  test:integration:
+    desc: run PostgreSQL repository integration tests (requires Docker)
+    cmds:
+      - go test -tags=integration -count=1 -timeout=5m ./internal/adapters/postgres/...
