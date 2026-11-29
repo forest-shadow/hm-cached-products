@@ -24,7 +24,7 @@ type Handler struct {
 	service productService
 }
 
-func New(logger *logger.Logger, service productService) (http.Handler, error) {
+func New(logger *logger.Logger, service productService, metricsHandler http.Handler) (http.Handler, error) {
 	const op = "httpapi.New"
 
 	if logger == nil {
@@ -34,10 +34,10 @@ func New(logger *logger.Logger, service productService) (http.Handler, error) {
 		return nil, fmt.Errorf("%s: product service is required", op)
 	}
 	handler := &Handler{logger: logger, service: service}
-	return handler.routes(), nil
+	return handler.routes(metricsHandler), nil
 }
 
-func (h *Handler) routes() http.Handler {
+func (h *Handler) routes(metricsHandler http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /products", h.create)
 	mux.HandleFunc("GET /products/{id}", h.get)
@@ -46,6 +46,7 @@ func (h *Handler) routes() http.Handler {
 	mux.HandleFunc("GET /products/{id}/stats", h.stats)
 
 	mux.HandleFunc("GET /health", h.health)
+	mux.Handle("GET /metrics", metricsHandler)
 	return mux
 }
 

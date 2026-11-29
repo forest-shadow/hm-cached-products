@@ -24,7 +24,7 @@ import (
 
 func TestRepositoryIntegration(t *testing.T) {
 	db := newIntegrationDB(t)
-	repository := New(db, 5*time.Second)
+	repository := New(db, 5*time.Second, nil)
 
 	// Subtests share a disposable database and run sequentially. A transaction
 	// around each test would not isolate Repository.Update/Delete's own transactions.
@@ -526,7 +526,7 @@ func assertRepositoryOperationError(t *testing.T, ctx context.Context, operation
 func assertWriteDeadlines(t *testing.T, db *sqlx.DB, before product.Product) {
 	t.Helper()
 	const operationTimeout = 200 * time.Millisecond
-	repository := New(db, operationTimeout)
+	repository := New(db, operationTimeout, nil)
 	for _, operation := range repositoryWriteOperations(repository, before, t.Name()+"/interrupted") {
 		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 		defer cancel()
@@ -596,7 +596,7 @@ func assertReadDeadlines(t *testing.T, db *sqlx.DB, id int64) {
 		// Allow scheduling delays while keeping a broken deadline test bounded.
 		maxWait = 2 * time.Second
 	)
-	repository := New(db, operationTimeout)
+	repository := New(db, operationTimeout, nil)
 	for _, tc := range []struct {
 		name string
 		read func(context.Context) error

@@ -44,7 +44,7 @@ func TestNewRejectsMissingDependencies(t *testing.T) {
 		{name: "logger", service: service, want: "httpapi.New: logger is required"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			handler, err := New(tc.logger, tc.service)
+			handler, err := New(tc.logger, tc.service, http.NotFoundHandler())
 			if err == nil || err.Error() != tc.want {
 				t.Fatalf("error = %v, want %q", err, tc.want)
 			}
@@ -59,6 +59,7 @@ func TestErrorResponseCodes(t *testing.T) {
 	handler, err := New(
 		newTestLogger(t),
 		&fakeService{},
+		http.NotFoundHandler(),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -164,13 +165,18 @@ func (f *fakeService) Stats(_ context.Context, id int64, window string) (product
 
 func TestEndpoints(t *testing.T) {
 	fake := &fakeService{}
-	handler, err := New(newTestLogger(t), fake)
+	const metricsBody = "test_requests_total 1\n"
+	metricsHandler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(metricsBody))
+	})
+	handler, err := New(newTestLogger(t), fake, metricsHandler)
 	if err != nil {
 		t.Fatal(err)
 	}
 	cases := []struct {
 		name, method, path, body string
 		wantStatus               int
+		wantBody                 string
 	}{
 		{name: "create product", method: http.MethodPost, path: "/products", body: `{"name":"Example","price":0}`, wantStatus: http.StatusCreated},
 		{name: "get product", method: http.MethodGet, path: "/products/9", wantStatus: http.StatusOK},
@@ -181,6 +187,7 @@ func TestEndpoints(t *testing.T) {
 		{name: "delete product", method: http.MethodDelete, path: "/products/9", wantStatus: http.StatusNoContent},
 		{name: "get seven-day stats", method: http.MethodGet, path: "/products/9/stats?window=7d", wantStatus: http.StatusOK},
 		{name: "health endpoint", method: http.MethodGet, path: "/health", wantStatus: http.StatusOK},
+		{name: "metrics endpoint", method: http.MethodGet, path: "/metrics", wantStatus: http.StatusOK, wantBody: metricsBody},
 		{name: "get missing product", method: http.MethodGet, path: "/products/10", wantStatus: http.StatusNotFound},
 		{name: "delete missing product", method: http.MethodDelete, path: "/products/10", wantStatus: http.StatusNotFound},
 		{name: "reject zero ID", method: http.MethodGet, path: "/products/0", wantStatus: http.StatusBadRequest},
@@ -205,6 +212,9 @@ func TestEndpoints(t *testing.T) {
 			handler.ServeHTTP(response, req)
 			if response.Code != tc.wantStatus {
 				t.Fatalf("status = %d, want %d; body = %s", response.Code, tc.wantStatus, response.Body.String())
+			}
+			if tc.wantBody != "" && response.Body.String() != tc.wantBody {
+				t.Errorf("body = %q, want %q", response.Body.String(), tc.wantBody)
 			}
 			if tc.name == "create product" {
 				if response.Header().Get("Location") != "/products/9" {

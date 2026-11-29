@@ -17,6 +17,7 @@ import (
 	"github.com/forest-shadow/hm-cached-products/internal/application"
 	"github.com/forest-shadow/hm-cached-products/internal/config"
 	"github.com/forest-shadow/hm-cached-products/internal/logger"
+	"github.com/forest-shadow/hm-cached-products/internal/observability"
 )
 
 func main() {
@@ -47,6 +48,8 @@ func main() {
 func run(cfg config.Config, log *logger.Logger) error {
 	const op = "api.run"
 
+	metrics := observability.New()
+
 	signalCtx, stop := signal.NotifyContext(
 		context.Background(),
 		os.Interrupt,
@@ -54,13 +57,13 @@ func run(cfg config.Config, log *logger.Logger) error {
 	)
 	defer stop()
 
-	db, productsRepo, err := newPostgresStorage(signalCtx, cfg.Postgres)
+	db, productsRepo, err := newPostgresStorage(signalCtx, cfg.Postgres, metrics)
 	if err != nil {
 		return fmt.Errorf("%s: new postgres storage: %w", op, err)
 	}
 	defer db.Close()
 
-	server, err := newHttpServer(cfg.HttpServer, productsRepo, productsRepo, log)
+	server, err := newHttpServer(cfg.HttpServer, productsRepo, productsRepo, metrics, log)
 	if err != nil {
 		return fmt.Errorf("%s: create HTTP handler: %w", op, err)
 	}
@@ -88,7 +91,7 @@ func run(cfg config.Config, log *logger.Logger) error {
 }
 
 // newPostgresStorage transfers pool ownership to the caller only on success.
-func newPostgresStorage(ctx context.Context, cfg config.PostgresConfig) (*sqlx.DB, *productsrepo.Repository, error) {
+func newPostgresStorage(ctx context.Context, cfg config.PostgresConfig, metrics *observability.Metrics) (*sqlx.DB, *productsrepo.Repository, error) {
 	startupCtx, cancel := context.WithTimeout(ctx, cfg.StartupTimeout)
 	defer cancel()
 	db, err := postgres.Open(startupCtx, config.PostgresConfig{
@@ -98,7 +101,8 @@ func newPostgresStorage(ctx context.Context, cfg config.PostgresConfig) (*sqlx.D
 	if err != nil {
 		return nil, nil, fmt.Errorf("open PostgreSQL: %w", err)
 	}
-	repository := productsrepo.New(db, cfg.OperationTimeout)
+	repository := productsrepo.New(db, cfg.OperationTimeout, metrics.ObservePostgresQuery)
+	metrics.RegisterDBPoolMetrics(db.Stats)
 	return db, repository, nil
 }
 
@@ -106,16 +110,19 @@ func newHttpServer(
 	cfg config.HttpServerConfig,
 	products application.ProductRepository,
 	stats application.StatsReader,
+	metrics *observability.Metrics,
 	logger *logger.Logger,
 ) (*http.Server, error) {
-	apiHandler, err := httpapi.New(logger, application.NewService(products, stats))
+	productService := application.NewService(products, stats)
+	apiHandler, err := httpapi.New(logger, productService, metrics.Handler())
 	if err != nil {
 		return nil, err
 	}
 
+	instrumentedHandler := metrics.HttpMiddleware(apiHandler)
 	return &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           apiHandler,
+		Handler:           instrumentedHandler,
 		ReadTimeout:       cfg.ReadTimeout,
 		ReadHeaderTimeout: cfg.ReadHeaderTimeout,
 		WriteTimeout:      cfg.WriteTimeout,

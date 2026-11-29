@@ -1,0 +1,70 @@
+# observability
+
+Пакет собирает и публикует метрики HTTP, обращений к PostgreSQL, пула соединений, Go runtime и процесса API. Текущая реализация предназначена для PostgreSQL baseline.
+
+## Устройство пакета
+
+| Файл | Ответственность |
+| --- | --- |
+| [metrics.go](metrics.go) | `Metrics`, собственный registry, создание метрик, стандартные collectors и HTTP-обработчик выдачи |
+| [metrics_http.go](metrics_http.go) | HTTP middleware, запись статуса ответа, количества и длительности запросов |
+| [metrics_postgres.go](metrics_postgres.go) | Наблюдение SQL-вызовов и регистрация метрик пула через `sql.DBStats` |
+
+`New()` создаёт отдельный `prometheus.Registry` для каждого экземпляра `Metrics`. Глобальный default registry не используется. Один экземпляр создаётся при запуске API и передаётся в точки сборки HTTP и PostgreSQL.
+
+## Подключение к приложению
+
+Связи настраиваются в [cmd/api/main.go](../../cmd/api/main.go):
+
+```mermaid
+flowchart TD
+    Main[cmd/api: один экземпляр Metrics] --> HTTP[HttpMiddleware вокруг HTTP router]
+    Main --> SQL[ObservePostgresQuery как callback репозитория]
+    Main --> Pool[RegisterDBPoolMetrics с db.Stats]
+    Main --> Endpoint[Handler на GET /metrics]
+    HTTP --> Registry[Registry]
+    SQL --> Registry
+    Pool --> Registry
+    Runtime[Go и process collectors] --> Registry
+    Registry --> Endpoint
+    Prometheus -->|scrape| Endpoint
+```
+
+- `HttpMiddleware(next)` оборачивает весь router HTTP-сервера.
+- `Handler()` передаётся в `httpapi.New`, который регистрирует `GET /metrics`.
+- `ObservePostgresQuery` передаётся в конструктор PostgreSQL-репозитория как `QueryObserver`. Репозиторий вызывает callback после каждого инструментированного SQL-вызова; он не зависит от библиотеки Prometheus.
+- `RegisterDBPoolMetrics(db.Stats)` вызывается один раз после открытия пула. При сборе метрик функции читают состояние пула без выполнения SQL-запросов.
+
+`Handler()` публикует метрики своего registry через `promhttp.HandlerFor`. Историю временных рядов хранит внешний Prometheus; значения счётчиков приложения живут в памяти и начинаются заново после перезапуска процесса.
+
+## Что собирается сейчас
+
+| Метрика / группа | Labels и источник |
+| --- | --- |
+| `http_requests_total` | `route`, `method`, `status`; завершённые HTTP-запросы |
+| `http_request_duration_seconds` | `route`, `method`, `status`; серверная длительность HTTP-запросов |
+| `postgres_queries_total` | `operation`, `result`; завершённые инструментированные SQL-вызовы |
+| `postgres_query_duration_seconds` | `operation`; длительность SQL-вызовов со стороны приложения |
+| `postgres_pool_connections` | `state`: `open`, `in_use`, `idle`; `db.Stats()` |
+| `postgres_pool_max_open_connections` | Лимит пула из `db.Stats()` |
+| `postgres_pool_wait_count` | Накопительное число ожиданий соединения из `db.Stats()` |
+| `postgres_pool_wait_duration_seconds_total` | Суммарное время ожиданий из `db.Stats()` |
+| `go_*` | Стандартный `GoCollector`: память Go, GC, горутины и другие показатели runtime |
+| `process_*` | Стандартный `ProcessCollector`: CPU, RSS и другие показатели процесса |
+
+HTTP- и SQL-длительности представлены histogram в секундах с границами от 1 мс до 10 с и дополнительным bucket `+Inf`. p50/p95/p99 вычисляются в Prometheus из buckets, а не обновляются приложением как отдельные значения.
+
+HTTP `route` берётся из `r.Pattern`, например `GET /products/{id}`; для запросов без совпавшего маршрута используется `unmatched`. Методы `GET`, `POST`, `PUT`, `DELETE`, `HEAD` сохраняются, остальные получают `method="OTHER"`. Конкретные ID и URL-параметры в labels не попадают.
+
+Обе HTTP-метрики содержат `status` с кодом ответа. Это позволяет вычислять серверные p50/p95/p99 отдельно для успешных ответов, конфликтов `409` и внутренних ошибок. Клиентские задержки по-прежнему измеряются генератором нагрузки отдельно от серверных.
+
+В [PostgreSQL-репозитории](../adapters/postgres/products/repository.go) инструментированы операции `create_product`, `get_product`, `lock_product`, `update_product`, `delete_product`, `get_product_stats`. Результаты: `ok`, `not_found` при `sql.ErrNoRows`, `error` при остальных ошибках. Один `Update` может дать два наблюдения: чтение с блокировкой и изменение.
+
+## Текущие границы и ограничения
+
+- HTTP middleware учитывает также `/health` и `/metrics`; их исключаем фильтрами при анализе бизнес-нагрузки. Обновление метрик происходит после возврата обработчика; запрос с необработанной паникой не будет учтён.
+- SQL-время включает работу вызова клиента, сеть, блокировки и чтение результата; для вызовов через пул также может включать получение соединения.
+- `BEGIN`, `COMMIT`, `ROLLBACK`, стартовый `PingContext` и их ошибки не инструментированы. Ожидание соединения при начале транзакции отражается в метриках пула, но не в SQL histogram. Конфликт версии после успешного чтения строки не превращает это чтение в SQL-ошибку.
+- `postgres_pool_wait_count` сейчас экспортируется как Gauge с накопительным значением; остальные типы и единицы указаны в контракте метрик.
+
+Полный контракт — в [baseline-metrics.md](../../docs/observability/baseline-metrics.md). Методика нагрузочных измерений — в [baseline-load.md](../../docs/observability/baseline-load.md).

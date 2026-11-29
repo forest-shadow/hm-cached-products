@@ -9,6 +9,7 @@
 ```sh
 cp env.example.yml env.local.yml
 go mod download
+go tool task dev:infra.up
 APP_ENV=local go run ./cmd/api
 ```
 
@@ -50,6 +51,8 @@ API должен быть запущен с применёнными мигра�
 Выполняй запросы сверху вниз: `Health` → `Products` → `Statistics` → `Validation errors` → `Cleanup`.
 Коллекция автоматически сохраняет ID и версию созданного товара, проверяет обновление и конфликт версий, статистику и ошибки валидации.
 В папке `Cleanup` тестовый товар удаляется, затем проверяются ответы `404`. Весь сценарий можно запустить через Collection Runner; для повторного прогона начинай с создания нового товара.
+
+Сохранённые результаты функциональных прогонов и экспериментов находятся в `artifacts/`. Структура каталогов, состав отчётов и правила фиксации параметров описаны в [artifacts/README.md](artifacts/README.md).
 
 ## Конфигурация
 
@@ -228,6 +231,9 @@ CREATE TABLE product_views (
 Для каждого сценария зафиксируй ожидаемый результат и метрики.
 
 ## Метрики проекта (Project Metrics)
+
+Набор метрик описан в [baseline-metrics.md](docs/observability/baseline-metrics.md),
+порядок нагрузочных экспериментов — в [baseline-load.md](docs/observability/baseline-load.md).
 
 Минимальный набор:
 - `cache_requests_total{cache,result}`;

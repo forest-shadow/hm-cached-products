@@ -19,12 +19,12 @@ tasks:
     desc: start local dev environment
     cmds:
       - docker compose up -d --wait postgres
-      - docker compose --profile dev run --rm migrate
+      - docker compose run --rm --build migrate
 
   dev:infra.down:
     desc: stop local dev environment
     cmds:
-      - docker compose --profile dev down
+      - docker compose down
 
   test:integration:
     desc: run PostgreSQL repository integration tests (requires Docker)

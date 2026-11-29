@@ -13,14 +13,34 @@ import (
 	"github.com/forest-shadow/hm-cached-products/internal/product"
 )
 
+type QueryObserver func(operation, result string, duration time.Duration)
+
 type Repository struct {
 	db               *sqlx.DB
 	operationTimeout time.Duration
+	observe          QueryObserver
 }
 
 // New creates a product repository using the provided database pool.
-func New(db *sqlx.DB, operationTimeout time.Duration) *Repository {
-	return &Repository{db: db, operationTimeout: operationTimeout}
+func New(db *sqlx.DB, operationTimeout time.Duration, observe QueryObserver) *Repository {
+	return &Repository{
+		db:               db,
+		operationTimeout: operationTimeout,
+		observe:          observe,
+	}
+}
+
+func (r *Repository) observeQuery(operation string, start time.Time, err error) {
+	if r.observe == nil {
+		return
+	}
+	result := "ok"
+	if errors.Is(err, sql.ErrNoRows) {
+		result = "not_found"
+	} else if err != nil {
+		result = "error"
+	}
+	r.observe(operation, result, time.Since(start))
 }
 
 func (r *Repository) Create(ctx context.Context, input product.Input) (product.Product, error) {
@@ -29,12 +49,15 @@ func (r *Repository) Create(ctx context.Context, input product.Input) (product.P
 	ctx, cancel := context.WithTimeout(ctx, r.operationTimeout)
 	defer cancel()
 
+	start := time.Now()
 	var row productRow
 	err := r.db.GetContext(ctx, &row, `
 		INSERT INTO products (name, price)
 		VALUES ($1, $2)
 		RETURNING id, name, price, version, updated_at
 	`, input.Name, input.Price)
+	r.observeQuery("create_product", start, err)
+
 	if err != nil {
 		return product.Product{}, fmt.Errorf("%s: insert product: %w", op, err)
 	}
@@ -48,11 +71,13 @@ func (r *Repository) Get(ctx context.Context, id int64) (product.Product, error)
 	ctx, cancel := context.WithTimeout(ctx, r.operationTimeout)
 	defer cancel()
 
+	start := time.Now()
 	var row productRow
 	err := r.db.GetContext(ctx, &row, `
 		SELECT id, name, price, version, updated_at
 		FROM products WHERE id = $1
 	`, id)
+	r.observeQuery("get_product", start, err)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		return product.Product{}, fmt.Errorf("%s: %w", op, application.ErrNotFound)
@@ -75,11 +100,13 @@ func (r *Repository) Update(ctx context.Context, id, expectedVersion int64, inpu
 	}
 	defer tx.Rollback()
 
+	start := time.Now()
 	var row productRow
 	err = tx.GetContext(ctx, &row, `
 		SELECT id, name, price, version, updated_at
 		FROM products WHERE id = $1 FOR UPDATE
 	`, id)
+	r.observeQuery("lock_product", start, err)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		return product.Product{}, fmt.Errorf("%s: %w", op, application.ErrNotFound)
@@ -94,12 +121,15 @@ func (r *Repository) Update(ctx context.Context, id, expectedVersion int64, inpu
 	}
 
 	if row.Name != input.Name || row.Price != input.Price {
+		start = time.Now()
 		err = tx.GetContext(ctx, &row, `
 			UPDATE products
 			SET name = $3, price = $4, version = version + 1, updated_at = now()
 			WHERE id = $1 AND version = $2
 			RETURNING id, name, price, version, updated_at
 		`, id, expectedVersion, input.Name, input.Price)
+		r.observeQuery("update_product", start, err)
+
 		if err != nil {
 			return product.Product{}, fmt.Errorf("%s: update product: %w", op, err)
 		}
@@ -124,10 +154,12 @@ func (r *Repository) Delete(ctx context.Context, id int64) error {
 	defer tx.Rollback()
 
 	var deletedVersion int64
+	start := time.Now()
 	err = tx.GetContext(ctx, &deletedVersion, `
 		DELETE FROM products WHERE id = $1
 		RETURNING version
 	`, id)
+	r.observeQuery("delete_product", start, err)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("%s: %w", op, application.ErrNotFound)
@@ -149,6 +181,7 @@ func (r *Repository) Stats(ctx context.Context, id int64, _ string, cutoff *time
 	ctx, cancel := context.WithTimeout(ctx, r.operationTimeout)
 	defer cancel()
 
+	start := time.Now()
 	var row statsRow
 	err := r.db.GetContext(ctx, &row, `
 		SELECT 
@@ -163,6 +196,7 @@ func (r *Repository) Stats(ctx context.Context, id int64, _ string, cutoff *time
 			AND ($2::timestamptz IS NULL OR v.viewed_at >= $2::timestamptz)
 		WHERE p.id = $1 GROUP BY p.id, p.updated_at
 	`, id, cutoff)
+	r.observeQuery("get_product_stats", start, err)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		return product.Stats{}, fmt.Errorf("%s: %w", op, application.ErrNotFound)
