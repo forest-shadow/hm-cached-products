@@ -67,4 +67,4 @@ HTTP `route` берётся из `r.Pattern`, например `GET /products/{i
 - `BEGIN`, `COMMIT`, `ROLLBACK`, стартовый `PingContext` и их ошибки не инструментированы. Ожидание соединения при начале транзакции отражается в метриках пула, но не в SQL histogram. Конфликт версии после успешного чтения строки не превращает это чтение в SQL-ошибку.
 - `postgres_pool_wait_count` сейчас экспортируется как Gauge с накопительным значением; остальные типы и единицы указаны в контракте метрик.
 
-Полный контракт — в [baseline-metrics.md](../../docs/observability/baseline-metrics.md). Методика нагрузочных измерений — в [baseline-load.md](../../docs/observability/baseline-load.md).
+Полный контракт — в [baseline-metrics.md](<../../docs/observability/00. baseline-metrics.md>). Методика нагрузочных измерений — в [02. baseline-and-cache-load-testing.md](<../../docs/observability/02. baseline-and-cache-load-testing.md>).

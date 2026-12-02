@@ -16,7 +16,6 @@ services:
       retries: 15
 
   migrate:
-    profiles: [dev]
     build:
       context: .
       target: migrate
@@ -28,5 +27,102 @@ services:
       GOOSE_DBSTRING: postgres://postgres:postgres@postgres:5432/products?sslmode=disable
     restart: "no"
 
+  api:
+    build:
+      context: .
+      target: api
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      APP_ENV: local
+      APP_POSTGRES_DSN: ${APP_POSTGRES_DSN:-postgres://postgres:postgres@postgres:5432/products?sslmode=disable&connect_timeout=5}
+    ports:
+      - "127.0.0.1:18080:8080"
+
+  postgres-monitoring-init:
+    image: postgres:19.0-bookworm@sha256:f8b826440669ad283328d2ac8326682539eddd91867904ad5abf4ec19269d241
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGDATABASE: postgres
+      PGPASSWORD: postgres
+      POSTGRES_MONITOR_PASSWORD: ${POSTGRES_MONITOR_PASSWORD:-monitoring_local}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        exec psql --set=ON_ERROR_STOP=1 \
+          --set=monitor_password="$$POSTGRES_MONITOR_PASSWORD" \
+          --file=/monitoring/setup.sql
+    volumes:
+      - ./infrastructure/monitoring/postgres-exporter/setup.sql:/monitoring/setup.sql:ro
+    restart: "no"
+
+  postgres-metrics:
+    image: prometheuscommunity/postgres-exporter:v0.21.1@sha256:3b8e05a84282cd1199ad2fb6c66f362738bf4c68c1547d8f4226a34a7dd6d8d7
+    depends_on:
+      postgres-monitoring-init:
+        condition: service_completed_successfully
+    environment:
+      DATA_SOURCE_USER: products_monitor
+      DATA_SOURCE_PASS: ${POSTGRES_MONITOR_PASSWORD:-monitoring_local}
+    command:
+      - --config.file=
+      - --datasource.uri=postgres:5432/postgres?sslmode=disable&connect_timeout=2&application_name=products_monitor
+      - --collection-timeout=800ms
+      - --disable-default-metrics
+      # Keep only the three built-in collectors needed for this experiment.
+      - --no-collector.database
+      - --no-collector.replication
+      - --no-collector.replication_slots
+      - --no-collector.roles
+      - --no-collector.settings
+      - --no-collector.stat_archiver
+      - --no-collector.stat_bgwriter
+      - --no-collector.stat_progress_vacuum
+      - --no-collector.stat_replication
+      - --no-collector.stat_user_tables
+      - --no-collector.statio_user_tables
+      - --no-collector.wal
+
+  prometheus:
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    depends_on:
+      api:
+        condition: service_started
+      postgres-metrics:
+        condition: service_started
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+    volumes:
+      - ./infrastructure/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "127.0.0.1:19090:9090"
+
+  grafana:
+    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
+    depends_on:
+      prometheus:
+        condition: service_started
+    environment:
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - ./infrastructure/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:13000:3000"
+
+
 volumes:
   postgres_data:
+  prometheus_data:
+  grafana_data:
