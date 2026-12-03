@@ -1,0 +1,469 @@
+{
+  "evaluation_interval": "15s",
+  "tests": [
+    {
+      "name": "waiters aggregate by database and instance; failures, stale status and recovery",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{instance=\"pg1\",job=\"postgres\"}",
+          "values": "1 1 0 1 1 1"
+        },
+        {
+          "series": "pg_scrape_collector_success{collector=\"stat_activity\",instance=\"pg1\",job=\"postgres\"}",
+          "values": "1 0 1 1 stale 1"
+        },
+        {
+          "series": "pg_stat_activity_count{application_name=\"worker\",datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"active\",wait_event_type=\"Lock\"}",
+          "values": "2x5"
+        },
+        {
+          "series": "pg_stat_activity_count{application_name=\"second-worker\",datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"active\",wait_event_type=\"Lock\"}",
+          "values": "3x5"
+        },
+        {
+          "series": "pg_stat_activity_count{application_name=\"products_monitor\",datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"active\",wait_event_type=\"Lock\"}",
+          "values": "99x5"
+        },
+        {
+          "series": "pg_stat_activity_count{application_name=\"worker\",datname=\"other\",instance=\"pg1\",job=\"postgres\",state=\"active\",wait_event_type=\"Lock\"}",
+          "values": "99x5"
+        },
+        {
+          "series": "up{instance=\"pg2\",job=\"postgres\"}",
+          "values": "1x5"
+        },
+        {
+          "series": "pg_scrape_collector_success{collector=\"stat_activity\",instance=\"pg2\",job=\"postgres\"}",
+          "values": "0x5"
+        },
+        {
+          "series": "pg_stat_activity_count{application_name=\"worker\",datname=\"products\",instance=\"pg2\",job=\"postgres\",state=\"active\",wait_event_type=\"Lock\"}",
+          "values": "99x5"
+        },
+        {
+          "series": "up{instance=\"pg3\",job=\"postgres\"}",
+          "values": "0x5"
+        },
+        {
+          "series": "pg_scrape_collector_success{collector=\"stat_activity\",instance=\"pg3\",job=\"postgres\"}",
+          "values": "1x5"
+        },
+        {
+          "series": "pg_stat_activity_count{application_name=\"worker\",datname=\"products\",instance=\"pg3\",job=\"postgres\",state=\"active\",wait_event_type=\"Lock\"}",
+          "values": "99x5"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "panel:12:A",
+          "eval_time": "0m",
+          "exp_samples": [
+            {
+              "labels": "{datname=\"products\",instance=\"pg1\",job=\"postgres\"}",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "expr": "panel:12:A",
+          "eval_time": "1m",
+          "exp_samples": []
+        },
+        {
+          "expr": "panel:12:A",
+          "eval_time": "2m",
+          "exp_samples": []
+        },
+        {
+          "expr": "panel:12:A",
+          "eval_time": "3m",
+          "exp_samples": [
+            {
+              "labels": "{datname=\"products\",instance=\"pg1\",job=\"postgres\"}",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "expr": "panel:12:A",
+          "eval_time": "4m",
+          "exp_samples": []
+        },
+        {
+          "expr": "panel:12:A",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{datname=\"products\",instance=\"pg1\",job=\"postgres\"}",
+              "value": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "no waiters produce zero only for an observed database",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{instance=\"pg1\",job=\"postgres\"}",
+          "values": "1"
+        },
+        {
+          "series": "pg_scrape_collector_success{collector=\"stat_activity\",instance=\"pg1\",job=\"postgres\"}",
+          "values": "1"
+        },
+        {
+          "series": "pg_stat_activity_count{application_name=\"worker\",datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"idle\",wait_event_type=\"Client\"}",
+          "values": "7"
+        },
+        {
+          "series": "pg_stat_activity_count{application_name=\"products_monitor\",datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"active\",wait_event_type=\"Lock\"}",
+          "values": "99"
+        },
+        {
+          "series": "pg_stat_activity_count{application_name=\"worker\",datname=\"other\",instance=\"pg1\",job=\"postgres\",state=\"active\",wait_event_type=\"Lock\"}",
+          "values": "99"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "panel:12:A",
+          "eval_time": "0m",
+          "exp_samples": [
+            {
+              "labels": "{datname=\"products\",instance=\"pg1\",job=\"postgres\"}",
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "healthy collection without session statistics stays empty",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{instance=\"pg1\",job=\"postgres\"}",
+          "values": "1"
+        },
+        {
+          "series": "pg_scrape_collector_success{collector=\"stat_activity\",instance=\"pg1\",job=\"postgres\"}",
+          "values": "1"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "panel:12:A",
+          "eval_time": "0m",
+          "exp_samples": []
+        }
+      ]
+    },
+    {
+      "name": "collector failure must not become zero",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{instance=\"pg1\",job=\"postgres\"}",
+          "values": "1"
+        },
+        {
+          "series": "pg_scrape_collector_success{collector=\"stat_activity\",instance=\"pg1\",job=\"postgres\"}",
+          "values": "0"
+        },
+        {
+          "series": "pg_stat_activity_count{application_name=\"worker\",datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"idle\",wait_event_type=\"Client\"}",
+          "values": "7"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "panel:12:A",
+          "eval_time": "0m",
+          "exp_samples": []
+        }
+      ]
+    },
+    {
+      "name": "HTTP scrape failure must not become zero",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{instance=\"pg1\",job=\"postgres\"}",
+          "values": "0"
+        },
+        {
+          "series": "pg_scrape_collector_success{collector=\"stat_activity\",instance=\"pg1\",job=\"postgres\"}",
+          "values": "1"
+        },
+        {
+          "series": "pg_stat_activity_count{application_name=\"worker\",datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"idle\",wait_event_type=\"Client\"}",
+          "values": "7"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "panel:12:A",
+          "eval_time": "0m",
+          "exp_samples": []
+        }
+      ]
+    },
+    {
+      "name": "missing collector status must not become zero",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{instance=\"pg1\",job=\"postgres\"}",
+          "values": "1"
+        },
+        {
+          "series": "pg_stat_activity_count{application_name=\"worker\",datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"idle\",wait_event_type=\"Client\"}",
+          "values": "7"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "panel:12:A",
+          "eval_time": "0m",
+          "exp_samples": []
+        }
+      ]
+    },
+    {
+      "name": "missing HTTP status must not become zero",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "pg_scrape_collector_success{collector=\"stat_activity\",instance=\"pg1\",job=\"postgres\"}",
+          "values": "1"
+        },
+        {
+          "series": "pg_stat_activity_count{application_name=\"worker\",datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"idle\",wait_event_type=\"Client\"}",
+          "values": "7"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "panel:12:A",
+          "eval_time": "0m",
+          "exp_samples": []
+        }
+      ]
+    },
+    {
+      "name": "lock modes use their own collector status and HTTP status per instance",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{instance=\"pg1\",job=\"postgres\"}",
+          "values": "1"
+        },
+        {
+          "series": "pg_scrape_collector_success{collector=\"locks\",instance=\"pg1\",job=\"postgres\"}",
+          "values": "1"
+        },
+        {
+          "series": "pg_scrape_collector_success{collector=\"stat_activity\",instance=\"pg1\",job=\"postgres\"}",
+          "values": "0"
+        },
+        {
+          "series": "pg_locks_count{datname=\"products\",instance=\"pg1\",job=\"postgres\",mode=\"AccessShareLock\"}",
+          "values": "7"
+        },
+        {
+          "series": "pg_locks_count{datname=\"products\",instance=\"pg1\",job=\"postgres\",mode=\"RowExclusiveLock\"}",
+          "values": "3"
+        },
+        {
+          "series": "up{instance=\"pg2\",job=\"postgres\"}",
+          "values": "1"
+        },
+        {
+          "series": "pg_scrape_collector_success{collector=\"locks\",instance=\"pg2\",job=\"postgres\"}",
+          "values": "0"
+        },
+        {
+          "series": "pg_locks_count{datname=\"products\",instance=\"pg2\",job=\"postgres\",mode=\"AccessShareLock\"}",
+          "values": "99"
+        },
+        {
+          "series": "up{instance=\"pg3\",job=\"postgres\"}",
+          "values": "0"
+        },
+        {
+          "series": "pg_scrape_collector_success{collector=\"locks\",instance=\"pg3\",job=\"postgres\"}",
+          "values": "1"
+        },
+        {
+          "series": "pg_locks_count{datname=\"products\",instance=\"pg3\",job=\"postgres\",mode=\"AccessShareLock\"}",
+          "values": "99"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "panel:13:A",
+          "eval_time": "0m",
+          "exp_samples": [
+            {
+              "labels": "pg_locks_count{datname=\"products\",instance=\"pg1\",job=\"postgres\",mode=\"AccessShareLock\"}",
+              "value": 7
+            },
+            {
+              "labels": "pg_locks_count{datname=\"products\",instance=\"pg1\",job=\"postgres\",mode=\"RowExclusiveLock\"}",
+              "value": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "transactions group by state, exclude monitoring and take maximum age",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{instance=\"pg1\",job=\"postgres\"}",
+          "values": "1"
+        },
+        {
+          "series": "pg_scrape_collector_success{collector=\"stat_activity\",instance=\"pg1\",job=\"postgres\"}",
+          "values": "1"
+        },
+        {
+          "series": "pg_scrape_collector_success{collector=\"locks\",instance=\"pg1\",job=\"postgres\"}",
+          "values": "0"
+        },
+        {
+          "series": "pg_stat_activity_count{application_name=\"worker\",datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"active\"}",
+          "values": "2"
+        },
+        {
+          "series": "pg_stat_activity_max_tx_duration{application_name=\"worker\",datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"active\"}",
+          "values": "10"
+        },
+        {
+          "series": "pg_stat_activity_count{application_name=\"second-worker\",datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"active\"}",
+          "values": "3"
+        },
+        {
+          "series": "pg_stat_activity_max_tx_duration{application_name=\"second-worker\",datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"active\"}",
+          "values": "20"
+        },
+        {
+          "series": "pg_stat_activity_count{application_name=\"worker\",datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"idle in transaction\"}",
+          "values": "1"
+        },
+        {
+          "series": "pg_stat_activity_max_tx_duration{application_name=\"worker\",datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"idle in transaction\"}",
+          "values": "30"
+        },
+        {
+          "series": "pg_stat_activity_count{application_name=\"worker\",datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"idle in transaction (aborted)\"}",
+          "values": "1"
+        },
+        {
+          "series": "pg_stat_activity_max_tx_duration{application_name=\"worker\",datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"idle in transaction (aborted)\"}",
+          "values": "40"
+        },
+        {
+          "series": "pg_stat_activity_count{application_name=\"worker\",datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"idle\"}",
+          "values": "8"
+        },
+        {
+          "series": "pg_stat_activity_max_tx_duration{application_name=\"worker\",datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"idle\"}",
+          "values": "99"
+        },
+        {
+          "series": "pg_stat_activity_count{application_name=\"products_monitor\",datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"active\"}",
+          "values": "99"
+        },
+        {
+          "series": "pg_stat_activity_max_tx_duration{application_name=\"products_monitor\",datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"active\"}",
+          "values": "99"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "panel:14:A",
+          "eval_time": "0m",
+          "exp_samples": [
+            {
+              "labels": "{datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"active\"}",
+              "value": 5
+            },
+            {
+              "labels": "{datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"idle in transaction\"}",
+              "value": 1
+            },
+            {
+              "labels": "{datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"idle in transaction (aborted)\"}",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "expr": "panel:15:A",
+          "eval_time": "0m",
+          "exp_samples": [
+            {
+              "labels": "{datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"active\"}",
+              "value": 20
+            },
+            {
+              "labels": "{datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"idle in transaction\"}",
+              "value": 30
+            },
+            {
+              "labels": "{datname=\"products\",instance=\"pg1\",job=\"postgres\",state=\"idle in transaction (aborted)\"}",
+              "value": 40
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "deadlock increase uses stat_database collector and ignores failed instances",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "up{instance=\"pg1\",job=\"postgres\"}",
+          "values": "1x4"
+        },
+        {
+          "series": "pg_scrape_collector_success{collector=\"stat_database\",instance=\"pg1\",job=\"postgres\"}",
+          "values": "1x4"
+        },
+        {
+          "series": "pg_stat_database_deadlocks{datname=\"products\",instance=\"pg1\",job=\"postgres\"}",
+          "values": "0+1x4"
+        },
+        {
+          "series": "up{instance=\"pg2\",job=\"postgres\"}",
+          "values": "1x4"
+        },
+        {
+          "series": "pg_scrape_collector_success{collector=\"stat_database\",instance=\"pg2\",job=\"postgres\"}",
+          "values": "0x4"
+        },
+        {
+          "series": "pg_stat_database_deadlocks{datname=\"products\",instance=\"pg2\",job=\"postgres\"}",
+          "values": "0+10x4"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "panel:16:A",
+          "eval_time": "1m",
+          "exp_samples": [
+            {
+              "labels": "{datname=\"products\",instance=\"pg1\",job=\"postgres\"}",
+              "value": 4
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

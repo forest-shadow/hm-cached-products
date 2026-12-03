@@ -107,6 +107,6 @@ docker compose restart prometheus
 
 В текущем Compose автоматическая перезагрузка и HTTP endpoint `/-/reload` не включены. Другие способы применения описаны в [документации конфигурации](https://prometheus.io/docs/prometheus/latest/configuration/configuration/).
 
-Конфигурация проверяется `promtool`; полный тест реального сбора описан в [README PostgreSQL exporter](../postgres-exporter/README.md).
+Конфигурация проверяется `promtool`; интеграционная проверка реального сбора и тесты результатов PromQL описаны в [README мониторинга](../README.md#проверка).
 
 Контракт метрик: [baseline-metrics.md](<../../../docs/observability/00. baseline-metrics.md>). Методика измерений: [02. baseline-and-cache-load-testing.md](<../../../docs/observability/02. baseline-and-cache-load-testing.md>). Общий принцип сбора: [Getting started](https://prometheus.io/docs/prometheus/latest/getting_started/).

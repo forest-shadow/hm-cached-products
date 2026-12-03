@@ -77,11 +77,13 @@ product-service.json
 
 Встроенную переменную `$__rate_interval` Grafana заменяет окном для `rate()` с учётом разрешения графика и частоты сбора метрик. Для источника нужно указать `jsonData.timeInterval: 5s`, согласованное с Prometheus. `refresh: 5s` управляет обновлением экрана, а `scrape_interval: 5s` в Prometheus — сбором новых значений. Это разные настройки. Подробнее — в [редакторе запросов Prometheus](https://grafana.com/docs/grafana/latest/datasources/prometheus/query-editor/).
 
-Фильтр `job="api"` соответствует имени job в [prometheus.yml](../../prometheus/prometheus.yml). Он не связан с названием Product Service. HTTP-фильтр `route=~".* /products.*"` выбирает бизнес-маршруты: label `route` содержит шаблон с методом, например `GET /products/{id}`.
+Фильтр `{job="api"}` в запросах выбирает метрики API: Prometheus добавляет им метку `job="api"` согласно настройке `job_name: api` в [prometheus.yml](../../prometheus/prometheus.yml). Название dashboard «Product Service» используется только для отображения в Grafana и не влияет на выбор метрик.
+
+HTTP-фильтр `route=~".* /products.*"` выбирает бизнес-маршруты: label `route` содержит шаблон с методом, например `GET /products/{id}`.
 
 ## Формат значений в `fieldConfig`
 
-`fieldConfig.defaults` применяется ко всем рядам панели; `fieldConfig.overrides` позволяет переопределять настройки отдельных рядов. Сейчас список переопределений пустой.
+В `fieldConfig.defaults` заданы единицы измерения и границы шкалы для всех рядов панели. В текущем dashboard используются следующие настройки:
 
 | Настройка | Назначение | Где используется |
 | --- | --- | --- |
@@ -100,7 +102,7 @@ product-service.json
 1. Сначала проверь наличие метрики и её labels по [контракту](<../../../../docs/observability/00. baseline-metrics.md>), затем проверь PromQL в Prometheus. Вместо `$__rate_interval` при ручной проверке можно поставить `1m`.
 2. При добавлении панели назначь свободный `id`, а запросам — разные `refId` внутри этой панели. Проверь расположение по `gridPos`.
 3. Согласуй `unit`, легенду и описание с результатом запроса. Для HTTP-перцентилей сохраняй разделение по маршруту и статусу; для SQL histogram сохраняй `le` при агрегации бакетов.
-4. Проверь синтаксис командой из корня репозитория: `python3 -m json.tool infrastructure/monitoring/grafana/dashboards/product-service.json > /dev/null`. Она проверяет JSON; выполнение запросов и отображение панелей проверяются в Prometheus и Grafana.
+4. Запусти `go tool task test:monitoring` из корня репозитория. Интеграционный тест проверяет загрузку JSON через provisioning Grafana и получение реальной метрики PostgreSQL через источник данных dashboard. Отдельный тест проверяет результаты важных PostgreSQL-запросов на заданных рядах через `promtool`; при изменении этих запросов обнови соответствующие сценарии. Состав проверок описан в [README мониторинга](../../README.md#проверка). Отображение панелей проверяй в Grafana.
 
 При работе через provisioning изменения из UI автоматически в JSON репозитория не записываются. Порядок подключения и проверки стенда описан в [README Grafana](../README.md).
 

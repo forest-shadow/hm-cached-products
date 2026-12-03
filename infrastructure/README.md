@@ -10,9 +10,13 @@
 infrastructure/
   README.md
   monitoring/
+    README.md
+    smoke_integration_test.go
+    promql_test.go
+    testdata/
+      postgres-promql.test.json
     postgres-exporter/
       setup.sql
-      smoke_test.py
     prometheus/
       prometheus.yml
     grafana/
@@ -33,7 +37,8 @@ infrastructure/
 
 | Путь | Назначение |
 | --- | --- |
-| `monitoring/postgres-exporter/` | Штатный сбор блокировок и транзакций, настройка роли мониторинга и изолированный smoke-тест. |
+| `monitoring/` | Общие проверки exporter, источника данных Grafana и результатов PromQL; запуск описан в [README мониторинга](monitoring/README.md). |
+| `monitoring/postgres-exporter/` | Штатный сбор блокировок и транзакций, настройка роли мониторинга. |
 | `monitoring/prometheus/` | Настройки сбора метрик: адреса targets, путь `/metrics`, интервалы и тайм-ауты опроса. |
 | `monitoring/grafana/provisioning/datasources/` | Автоматическое подключение источников данных Grafana, прежде всего Prometheus. |
 | `monitoring/grafana/provisioning/dashboards/` | Настройки загрузки dashboard из файлов. |

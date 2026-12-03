@@ -42,6 +42,16 @@ Testcontainers поднимает один временный PostgreSQL 19 дл
 Проверяются CRUD, версии и обновления без изменений, откат при ошибке SQL, конкурентные обновления, статистика и таймауты при блокировке таблицы и исчерпании пула.
 Dev- и benchmark-базы для этих тестов не используются. Тесты завершаются ошибкой, если Docker недоступен.
 
+Проверки мониторинга требуют Docker Compose и запускаются отдельно:
+
+```sh
+go tool task test:monitoring
+# Либо напрямую:
+go test -tags=integration -count=1 -timeout=10m ./infrastructure/monitoring
+```
+
+Интеграционный тест поднимает временный стенд PostgreSQL, exporter, Prometheus и Grafana. Отдельные подтесты проверяют exporter и получение метрик через источник Grafana. Дополнительно `promtool` проверяет результаты важных PromQL-выражений на заданных рядах. Подробности — в [инструкции мониторинга](infrastructure/monitoring/README.md).
+
 ## Ручная проверка API в Postman
 
 Импортируй [коллекцию](docs/cached-products.postman_collection.json) через **Import** в Postman.
