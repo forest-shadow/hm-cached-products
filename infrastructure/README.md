@@ -1,6 +1,6 @@
 # Инфраструктура стенда
 
-Здесь хранятся конфигурации вспомогательных сервисов для воспроизводимого запуска и наблюдения за приложением. Сценарии нагрузочного тестирования добавляются на следующем этапе. Состав сервисов, зависимости, порты и подключение файлов задаются в корневом [compose.yaml](../compose.yaml).
+Здесь хранятся конфигурации вспомогательных сервисов и сценарии нагрузки для воспроизводимого запуска и измерения приложения. Состав сервисов, зависимости, порты и подключение файлов задаются в корневом [compose.yaml](../compose.yaml). Выбор инструментов и распределение ответственности закреплены в [стратегии тестирования](../docs/testing/README.md).
 
 ## Планируемая структура
 
@@ -29,8 +29,13 @@ infrastructure/
         product-service.json
   load-testing/
     k6/
-      baseline.js
-      workload.js
+      baseline.ts
+      workload.ts
+      summary.ts
+      tsconfig.json
+      tsconfig.test.json
+      package.json
+      package-lock.json
       run.sh
       README.md
 ```
@@ -43,14 +48,14 @@ infrastructure/
 | `monitoring/grafana/provisioning/datasources/` | Автоматическое подключение источников данных Grafana, прежде всего Prometheus. |
 | `monitoring/grafana/provisioning/dashboards/` | Настройки загрузки dashboard из файлов. |
 | `monitoring/grafana/dashboards/` | JSON-описания dashboard Product Service для HTTP, SQL, пула соединений и ресурсов процесса сервиса. |
-| `load-testing/k6/` | Планируемые сценарии нагрузки, команды запуска, проверки ответов и критерии пригодности прогона; следующая итерация. |
+| [`load-testing/k6/`](load-testing/k6/README.md) | Сценарий baseline чтения, команды запуска, проверки ответов и критерии пригодности прогона. |
 
 ## Связь с приложением и результатами
 
 API и PostgreSQL exporter публикуют метрики на `/metrics`, Prometheus собирает и хранит их, Grafana запрашивает данные у Prometheus и отображает графики. Код инструментирования находится в [internal/observability](../internal/observability/readme.md).
 
-Compose монтирует конфигурации мониторинга из этой директории в контейнеры в режиме чтения. Данные PostgreSQL, Prometheus и Grafana сохраняются в именованных Docker volumes.
+Compose монтирует конфигурации мониторинга и сценарии k6 из этой директории в контейнеры в режиме чтения. Данные PostgreSQL, Prometheus и Grafana сохраняются в именованных Docker volumes.
 
-Результаты отдельных прогонов — отчёты, выгрузки метрик и логи — размещаются в [artifacts/](../artifacts/README.md). При реализации генератора предусматриваем отдельные каталоги прогонов и раздельное сохранение результатов подготовки и измерения.
+Результаты отдельных прогонов — отчёты, выгрузки метрик и логи — размещаются в [artifacts/](../artifacts/README.md). Обёртка k6 создаёт отдельный каталог прогона и раздельно сохраняет результаты подготовки и измерения; путь `/results` в контейнере соответствует `artifacts/` репозитория.
 
-Контракт метрик описан в [baseline-metrics.md](<../docs/observability/00. baseline-metrics.md>), методика нагрузочных измерений — в [02. baseline-and-cache-load-testing.md](<../docs/observability/02. baseline-and-cache-load-testing.md>), порядок подключения мониторинга — в [metrics_and_observability.md](../docs/metrics_and_observability.md).
+Контракт метрик описан в [baseline-metrics.md](<../docs/observability/baseline-metrics.md>), методика нагрузочных измерений — в [baseline-and-cache-load-testing.md](<../docs/testing/baseline-and-cache-load-testing.md>), порядок подключения мониторинга — в [metrics_and_observability.md](../docs/metrics_and_observability.md).

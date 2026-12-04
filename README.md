@@ -23,6 +23,8 @@ go tool task dev:start
 
 ## Тестирование
 
+Принятый стек, распределение ответственности между Go-тестами, k6, средствами стенда и мониторингом, а также методики экспериментов описаны в [стратегии тестирования](docs/testing/README.md).
+
 Обычные тесты:
 
 ```sh
@@ -234,8 +236,8 @@ CREATE TABLE product_views (
 
 ## Метрики проекта (Project Metrics)
 
-Набор метрик описан в [baseline-metrics.md](<docs/observability/00. baseline-metrics.md>),
-порядок нагрузочных экспериментов — в [02. baseline-and-cache-load-testing.md](<docs/observability/02. baseline-and-cache-load-testing.md>).
+Набор метрик описан в [baseline-metrics.md](<docs/observability/baseline-metrics.md>),
+порядок нагрузочных экспериментов — в [baseline-and-cache-load-testing.md](<docs/testing/baseline-and-cache-load-testing.md>).
 
 Минимальный набор:
 - `cache_requests_total{cache,result}`;

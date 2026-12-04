@@ -95,4 +95,4 @@ Dashboard содержит PostgreSQL baseline: HTTP RPS, долю ответо�
 
 При отсутствии данных сначала проверь диапазон времени, адрес источника и labels в запросе. Успешное подключение Grafana к Prometheus само по себе не подтверждает наличие нужного ряда.
 
-Контракт метрик находится в [baseline-metrics.md](<../../../docs/observability/00. baseline-metrics.md>), методика измерений — в [02. baseline-and-cache-load-testing.md](<../../../docs/observability/02. baseline-and-cache-load-testing.md>), общее назначение инфраструктуры — в [infrastructure/README.md](../../README.md).
+Контракт метрик находится в [baseline-metrics.md](<../../../docs/observability/baseline-metrics.md>), методика измерений — в [baseline-and-cache-load-testing.md](<../../../docs/testing/baseline-and-cache-load-testing.md>), общее назначение инфраструктуры — в [infrastructure/README.md](../../README.md).

@@ -77,4 +77,4 @@ go tool task test:monitoring
 * [locks](https://github.com/prometheus-community/postgres_exporter/blob/v0.21.1/collector/pg_locks.go),
 * [pg_locks PostgreSQL](https://www.postgresql.org/docs/19/view-pg-locks.html).
 
-Определения показателей — в [baseline-metrics.md](<../../../docs/observability/00. baseline-metrics.md>).
+Определения показателей — в [baseline-metrics.md](<../../../docs/observability/baseline-metrics.md>).

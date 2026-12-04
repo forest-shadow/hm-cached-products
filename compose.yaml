@@ -24,7 +24,25 @@ services:
         condition: service_healthy
     environment:
       GOOSE_DRIVER: postgres
-      GOOSE_DBSTRING: postgres://postgres:postgres@postgres:5432/products?sslmode=disable
+      GOOSE_DBSTRING: ${APP_POSTGRES_DSN:-postgres://postgres:postgres@postgres:5432/products?sslmode=disable&connect_timeout=5}
+    restart: "no"
+
+  # Creates products_benchmark if it does not exist, then exits.
+  # Uses the existing postgres service; does not start a separate PostgreSQL server.
+  benchmark-db:
+    image: postgres:19.0-bookworm@sha256:f8b826440669ad283328d2ac8326682539eddd91867904ad5abf4ec19269d241
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: postgres
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        exists=$$(psql -h postgres -U postgres -d postgres -Atqc "SELECT 1 FROM pg_database WHERE datname = 'products_benchmark'")
+        if [ "$$exists" != "1" ]; then
+          createdb -h postgres -U postgres products_benchmark
+        fi
     restart: "no"
 
   api:
@@ -121,6 +139,18 @@ services:
     ports:
       - "127.0.0.1:13000:3000"
 
+  k6:
+    image: grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
+    profiles: [load]
+    user: "${K6_UID:-1000}:${K6_GID:-1000}"
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      BASE_URL: http://api:8080
+    volumes:
+      - ./infrastructure/load-testing/k6:/scripts:ro
+      - ./artifacts:/results
 
 volumes:
   postgres_data:
