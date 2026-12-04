@@ -1,0 +1,5 @@
+ Container hm-cached-products-k6-run-9f388e7e4539 Creating 
+ Container hm-cached-products-k6-run-9f388e7e4539 Created 
+time="2026-12-04T14:28:08Z" level=info msg="BENCHMARK_WINDOW={\"phase\":\"measurement\",\"start_utc\":\"2026-12-04T14:28:08.354Z\",\"offer_end_utc\":\"2026-12-04T14:29:08.354Z\"}" source=console
+measurement: valid=true, started=1200, completed=1200, successful_in_window_rps=20.00
+BENCHMARK_WINDOW_FINAL={"start_utc":"2026-12-04T14:28:08.354Z","offer_end_utc":"2026-12-04T14:29:08.354Z","last_completion_utc":"2026-12-04T14:29:08.306Z","collection_end_utc":"2026-12-04T14:29:08.354Z","drain_ms":0}

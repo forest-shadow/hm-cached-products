@@ -1,0 +1,5 @@
+ Container hm-cached-products-k6-run-a0834e1809d6 Creating 
+ Container hm-cached-products-k6-run-a0834e1809d6 Created 
+time="2026-12-04T14:27:55Z" level=info msg="BENCHMARK_WINDOW={\"phase\":\"preparation\",\"start_utc\":\"2026-12-04T14:27:55.414Z\",\"offer_end_utc\":\"2026-12-04T14:28:05.414Z\"}" source=console
+preparation: valid=true, started=201, completed=201, successful_in_window_rps=20.00
+BENCHMARK_WINDOW_FINAL={"start_utc":"2026-12-04T14:27:55.414Z","offer_end_utc":"2026-12-04T14:28:05.414Z","last_completion_utc":"2026-12-04T14:28:05.415Z","collection_end_utc":"2026-12-04T14:28:05.415Z","drain_ms":1}

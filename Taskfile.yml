@@ -26,6 +26,19 @@ tasks:
     cmds:
       - docker compose down
 
+  load:pilot:
+    desc: prepare the benchmark stack, open Grafana, and run a short k6 pilot
+    silent: true
+    env:
+      OPEN_GRAFANA: '{{.OPEN_GRAFANA | default "true"}}'
+      PROFILE: '{{.PROFILE | default "mixed"}}'
+      RATE: '{{.RATE | default "20"}}'
+      PRE_ALLOCATED_VUS: '{{.PRE_ALLOCATED_VUS | default "20"}}'
+      PREPARATION_DURATION: '{{.PREPARATION_DURATION | default "10s"}}'
+      MEASURE_DURATION: '{{.MEASURE_DURATION | default "1m"}}'
+    cmds:
+      - bash infrastructure/load-testing/k6/pilot.sh
+
   test:integration:
     desc: run PostgreSQL repository integration tests (requires Docker)
     cmds:

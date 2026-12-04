@@ -42,7 +42,7 @@ grafana/
 
 ## Текущий dashboard
 
-Dashboard содержит PostgreSQL baseline: HTTP RPS, долю ответов 4xx/5xx, HTTP p50/p95/p99 отдельно по маршрутам и статусам, частоту и задержки SQL-вызовов, соединения и ожидания пула, CPU и RSS процесса сервиса. Панели используют метрики, которые уже экспортирует приложение. Секции кэшей и outbox добавляются по мере реализации этих возможностей.
+Dashboard разделён на три группы: ресурсы процесса API (CPU и RSS), HTTP (RPS, доля 4xx/5xx и p50/p95/p99 по маршрутам и статусам) и PostgreSQL. Внутри PostgreSQL выделены SQL-операции, пул соединений API, блокировки и транзакции, состояние сбора серверных метрик. Фильтр «БД PostgreSQL» применяется только к серверным графикам блокировок и транзакций; остальные панели относятся к текущему API или состоянию exporter. Секции кэшей и outbox добавляются по мере реализации соответствующих метрик.
 
 В JSON указан UID источника `prometheus`. При создании `provisioning/datasources/prometheus.yml` нужно задать этому подключению такой же `uid` и `jsonData.timeInterval: 5s`, соответствующий `scrape_interval` Prometheus. Запросы с `rate()` используют встроенную переменную Grafana `$__rate_interval`; она задаёт окно вычисления скорости с учётом частоты сбора. См. [настройку источника Prometheus](https://grafana.com/docs/grafana/latest/datasources/prometheus/configure/) и [редактор запросов](https://grafana.com/docs/grafana/latest/datasources/prometheus/query-editor/).
 

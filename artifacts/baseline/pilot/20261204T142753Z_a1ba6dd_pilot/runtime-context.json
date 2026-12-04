@@ -1,0 +1,66 @@
+{
+  "captured_at_utc": "2026-12-04T19:03:46.946197Z",
+  "source": "Read-only inspection of containers still present after the pilot; source commit and run-time data state are not proven by this snapshot.",
+  "containers": [
+    {
+      "service": "api",
+      "container_id": "b15776efb45fd49e341fcea410bd5ba6816005bb712d7539d0e36160fb22a80c",
+      "image_id": "sha256:63cb04cf2f6cff9a7d32ff3049ba954a45f85026b8adb361ebf309262bd3a1a6",
+      "image_reference": "hm-cached-products-api",
+      "created_at_utc": "2026-12-04T14:27:31.363916664Z",
+      "started_at_utc": "2026-12-04T14:27:32.722057704Z",
+      "restart_count": 0,
+      "cpu_limit_nanocpus": 0,
+      "memory_limit_bytes": 0,
+      "database_target": {
+        "host": "postgres",
+        "port": 5432,
+        "database": "products_benchmark"
+      }
+    },
+    {
+      "service": "grafana",
+      "container_id": "72284f021a640a9049887df5e5c2dc89b46d0c6ba87cecc602b14471654b32c1",
+      "image_id": "sha256:a9f7f54e0003e765d8f78f74681a6e37af63104e1c8d1b2e17a0ee72d5035238",
+      "image_reference": "grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101",
+      "created_at_utc": "2026-12-04T14:27:31.546787105Z",
+      "started_at_utc": "2026-12-04T14:27:33.364717446Z",
+      "restart_count": 0,
+      "cpu_limit_nanocpus": 0,
+      "memory_limit_bytes": 0
+    },
+    {
+      "service": "postgres",
+      "container_id": "0973e0872f0e05fc3e5566aea0b429eebc4742ecd4955fa973da582b3f4c6f6c",
+      "image_id": "sha256:00b1835a80be60cee4525bf10b1d5b3d4bd2cb45acccc5a8fc77c73e342d0944",
+      "image_reference": "postgres:19.0-bookworm@sha256:f8b826440669ad283328d2ac8326682539eddd91867904ad5abf4ec19269d241",
+      "created_at_utc": "2026-11-27T10:58:31.529806276Z",
+      "started_at_utc": "2026-12-04T14:26:52.566267322Z",
+      "restart_count": 0,
+      "cpu_limit_nanocpus": 0,
+      "memory_limit_bytes": 0
+    },
+    {
+      "service": "postgres-metrics",
+      "container_id": "6d1a3200f869b64e299dd908435b290479c5c3d8ff33c2197a0e35e87788f621",
+      "image_id": "sha256:d75080f7313a9dece64a6070c554616fec0648bfa9fc35edfb4a0cdd17fd8e9d",
+      "image_reference": "prometheuscommunity/postgres-exporter:v0.21.1@sha256:3b8e05a84282cd1199ad2fb6c66f362738bf4c68c1547d8f4226a34a7dd6d8d7",
+      "created_at_utc": "2026-12-04T14:27:31.369835056Z",
+      "started_at_utc": "2026-12-04T14:27:32.454810517Z",
+      "restart_count": 0,
+      "cpu_limit_nanocpus": 0,
+      "memory_limit_bytes": 0
+    },
+    {
+      "service": "prometheus",
+      "container_id": "9e909243abfae1b27315a049ec3884b3cc6e6cd171f4a254177a3d6ede65393a",
+      "image_id": "sha256:9bd9cbec4bd4f33bb6ccedf8c25a5132f8e7b2fb158c9a223a54485e4332e962",
+      "image_reference": "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06",
+      "created_at_utc": "2026-12-04T14:27:31.461339485Z",
+      "started_at_utc": "2026-12-04T14:27:33.046148274Z",
+      "restart_count": 0,
+      "cpu_limit_nanocpus": 0,
+      "memory_limit_bytes": 0
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import { expectedCounts } from './workload.ts';
+import { expectedCounts, parseDuration } from './workload.ts';
 import type { Config, Phase, Route, TrafficBounds, TrafficCounts, WorkloadProfile } from './workload.ts';
 
 /** Available aggregate keys depend on the metric type and summaryTrendStats. */
@@ -87,7 +87,7 @@ export interface BaselineReport {
 export type SummaryOutput = Record<string, string>;
 
 // Process final aggregates without accessing running VUs or files.
-// Return a destination-to-text map: a file path for JSON, stdout for console output.
+// Return JSON for automation and a readable report for Markdown and the console.
 // k6 writes the output after handleSummary returns.
 export function createSummaryOutput(
   data: K6Summary,
@@ -95,14 +95,99 @@ export function createSummaryOutput(
   expectedTrafficBounds: TrafficBounds,
 ): SummaryOutput {
   const report = buildReport(data, config, expectedTrafficBounds);
+  const summary = formatSummary(report);
+  const markdownPath = config.summaryPath.replace(/\.json$/i, '') + '.md';
 
   return {
     [config.summaryPath]: JSON.stringify(report, null, 2) + '\n',
-    stdout: `${config.phase}: valid=${report.valid}, started=${report.traffic.requests}, ` +
-      `completed=${report.traffic.completed}, ` +
-      `successful_in_window_rps=${report.traffic.successful_in_window_rps.toFixed(2)}\n` +
-      `BENCHMARK_WINDOW_FINAL=${JSON.stringify(report.window)}\n`,
+    [markdownPath]: summary,
+    stdout: `\n${summary}\nBENCHMARK_WINDOW_FINAL=${JSON.stringify(report.window)}\n`,
   };
+}
+
+// Present the same measured values in saved reports and terminal output.
+// This pure formatter also supports summaries from previously completed runs.
+export function formatSummary(report: BaselineReport): string {
+  const { config, traffic, window } = report;
+  const durationSeconds = parseDuration(config.duration, 'duration').ms / 1000;
+  const checks: [keyof ReportChecks, string][] = [
+    ['thresholds_passed', 'k6 thresholds'],
+    ['volume_matches', 'Scheduled request volume'],
+    ['all_started_completed', 'All started requests completed'],
+    ['profile_matches', 'Route and popularity distribution'],
+    ['window_recorded', 'Measurement timestamps'],
+  ];
+  const routes: [keyof BaselineReport['latency_success_ms'], string][] = [
+    ['all', 'All routes'], ['product', '/products/{id}'], ['stats', '/products/{id}/stats'],
+  ];
+  const failedThresholds = Object.entries(report.k6.metrics).flatMap(([metric, summary]) =>
+    Object.entries(summary.thresholds ?? {})
+      .filter(([, threshold]) => !threshold.ok)
+      .map(([expression]) => `- ${metric}: ${expression}`));
+
+  const sections = [
+    `# k6 ${report.phase}: ${report.valid ? 'PASS' : 'FAIL'}`,
+    `Profile: ${config.profile} | Duration: ${config.duration} | Offered RPS: ${formatNumber(config.offered_rps)} | VUs: ${config.pre_allocated_vus}\n` +
+      `Request timeout: ${config.request_timeout} | Graceful stop: ${config.graceful_stop}`,
+    '## Planned workload\n\n' +
+      'One iteration sends one HTTP GET.\n\n' +
+      '```text\n' +
+      'Expected volume = Offered RPS × Duration\n' +
+      `                = ${config.offered_rps} requests/s × ${config.duration} (${durationSeconds} s)\n` +
+      `                = ${config.expected_requests} requests\n` +
+      '```\n\n' +
+      'This is the scheduled volume; actual starts and completions are listed under Traffic.',
+    '## Run checks\n\n' + formatTable(['Check', 'Result'],
+      checks.map(([key, label]) => [label, report.checks[key] ? 'PASS' : 'FAIL'])),
+    '## Traffic\n\n' + formatTable(['Metric', 'Count'], [
+      ['Scheduled (expected)', String(config.expected_requests)],
+      ['Started', String(traffic.requests)],
+      ['Completed', String(traffic.completed)],
+      ['Failed requests', String(traffic.failed)],
+      ['Timeouts (included in failures)', String(traffic.timeouts)],
+      ['Started without completion', String(traffic.without_completion)],
+      ['Dropped iterations', String(traffic.dropped)],
+    ]) + `\n\nStarted workload: product=${traffic.product}, stats=${traffic.stats}, hot=${traffic.hot}.`,
+    '## Throughput\n\n' + formatTable(['Metric', 'Requests/s'], [
+      ['Offered', formatNumber(config.offered_rps)],
+      ['Completed within arrival window', formatNumber(traffic.completed_in_window_rps)],
+      ['Successful within arrival window', formatNumber(traffic.successful_in_window_rps)],
+      ['Completed over full window, including drain', formatNumber(traffic.completed_with_drain_rps)],
+    ]),
+    '## Successful response latency (ms)\n\n' + formatTable(
+      ['Operation', 'Samples', 'Avg', 'p50', 'p95', 'p99', 'Max'],
+      routes.map(([key, label]) => {
+        const stats = report.latency_success_ms[key];
+        return [label, String(stats?.count ?? 0), ...['avg', 'med', 'p(95)', 'p(99)', 'max']
+          .map((metric) => formatNumber(stats?.[metric]))];
+      }),
+    ),
+    '## Measurement window (UTC)\n\n' + formatTable(['Boundary', 'Value'], [
+      ['Start', window.start_utc ?? 'N/A'],
+      ['End of arrivals', window.offer_end_utc ?? 'N/A'],
+      ['Last iteration completion', window.last_completion_utc ?? 'N/A'],
+      ['End of collection', window.collection_end_utc ?? 'N/A'],
+      ['Drain (ms)', formatNumber(window.drain_ms)],
+    ]),
+    'PASS means the configured thresholds and workload checks passed. Latency limits apply only when configured as thresholds.\n' +
+      'Latency includes sending, waiting, and receiving; connection setup is measured separately. N/A means unavailable data.',
+  ];
+  if (failedThresholds.length > 0) {
+    sections.splice(4, 0, '### Failed thresholds\n\n' + failedThresholds.join('\n'));
+  }
+  return sections.join('\n\n') + '\n';
+}
+
+// Align Markdown columns so the same table is readable in a plain terminal.
+function formatTable(headers: string[], rows: string[][]): string {
+  const widths = headers.map((header, i) => Math.max(header.length, ...rows.map((row) => row[i].length)));
+  const line = (row: string[]): string => '| ' + row.map((cell, i) => cell.padEnd(widths[i])).join(' | ') + ' |';
+  return [line(headers), line(widths.map((width) => '-'.repeat(width))), ...rows.map(line)].join('\n');
+}
+
+// Missing observations must not appear as zero latency or a numeric NaN.
+function formatNumber(value: number | null | undefined): string {
+  return value == null || !Number.isFinite(value) ? 'N/A' : value.toFixed(2);
 }
 
 function buildReport(

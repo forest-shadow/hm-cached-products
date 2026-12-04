@@ -82,6 +82,8 @@ test('k6 runtime: profiles, body errors, timeout, drain and insufficient VUs', {
     let report: BaselineReport;
     try { report = JSON.parse(await readFile(output, 'utf8')) as BaselineReport; }
     catch (error) { throw new Error(`Missing k6 report: ${log}`, { cause: error }); }
+    const markdown = await readFile(output.replace(/\.json$/, '.md'), 'utf8');
+    assert.ok(markdown.startsWith(`# k6 ${report.phase}: ${report.valid ? 'PASS' : 'FAIL'}\n`));
     return { code, report, log };
   }
 

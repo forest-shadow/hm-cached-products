@@ -111,3 +111,52 @@ test('no observations produce an invalid report with explicit missing windows an
   assert.equal(result.traffic.completed_with_drain_rps, null);
   assert.deepEqual(result.latency_success_ms, { all: null, product: null, stats: null });
 });
+
+test('console and Markdown reports show the same results and retain machine-readable boundaries', () => {
+  const outputs = createSummaryOutput(measurement(), config, countBounds(config));
+  const markdown = outputs['report.md'];
+  const json = JSON.parse(outputs['report.json']) as BaselineReport;
+  assert.ok(markdown.startsWith('# k6 measurement: PASS\n'));
+  assert.match(markdown, /One iteration sends one HTTP GET/);
+  assert.ok(markdown.includes(
+    'Expected volume = Offered RPS × Duration\n' +
+    '                = 20 requests/s × 1s (1 s)\n' +
+    '                = 20 requests',
+  ));
+  assert.ok(markdown.indexOf('## Planned workload') < markdown.indexOf('## Run checks'));
+  assert.match(markdown, /Successful within arrival window\s*\| 17\.00/);
+  assert.match(markdown, /Completed over full window, including drain\s*\| 16\.00/);
+  assert.match(markdown, /\/products\/\{id\}\s*\| 14\s*\| 2\.00\s*\| 2\.00\s*\| 3\.00\s*\| 4\.00\s*\| 5\.00/);
+  assert.match(markdown, /Drain \(ms\)\s*\| 250\.00/);
+  assert.equal(outputs.stdout, `\n${markdown}\nBENCHMARK_WINDOW_FINAL=${JSON.stringify(json.window)}\n`);
+});
+
+test('a failed run names the failed checks and individual threshold expressions', () => {
+  const data = measurement();
+  data.metrics.benchmark_requests = counter(19);
+  data.metrics.checks.thresholds['rate==1'].ok = false;
+  const outputs = createSummaryOutput(data, config, countBounds(config));
+  assert.match(outputs['report.md'], /^# k6 measurement: FAIL/);
+  assert.match(outputs['report.md'], /All started requests completed\s*\| FAIL/);
+  assert.match(outputs['report.md'], /Started without completion\s*\| 1/);
+  assert.match(outputs['report.md'], /### Failed thresholds\n\n- checks: rate==1/);
+});
+
+test('missing samples and boundaries are shown as unavailable rather than zero latency', () => {
+  const outputs = createSummaryOutput({ metrics: {} }, config, countBounds(config));
+  assert.match(outputs['report.md'], /All routes\s*\| 0\s*\| N\/A\s*\| N\/A/);
+  assert.match(outputs['report.md'], /Start\s*\| N\/A/);
+  assert.doesNotMatch(outputs['report.md'], /undefined|NaN|Infinity/);
+});
+
+test('readable report paths follow the JSON file and remain distinct for other extensions', () => {
+  for (const [summaryPath, markdownPath] of [
+    ['/results/preparation-summary.json', '/results/preparation-summary.md'],
+    ['report.JSON', 'report.md'], ['report', 'report.md'], ['report.md', 'report.md.md'],
+  ]) {
+    const runConfig = { ...config, summaryPath };
+    const outputs = createSummaryOutput(measurement(), runConfig, countBounds(runConfig));
+    assert.ok(outputs[markdownPath].startsWith('# k6 measurement:'));
+    assert.equal((JSON.parse(outputs[summaryPath]) as BaselineReport).valid, true);
+  }
+});
