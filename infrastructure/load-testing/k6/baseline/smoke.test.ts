@@ -1,12 +1,11 @@
 // Runtime contract tests against a local mock, not a performance benchmark.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { runK6 } from '../shared/runtime-test.ts';
 import { PROFILES } from './workload.ts';
 import type { Phase, WorkloadProfile } from './workload.ts';
 import type { BaselineReport } from './summary.ts';
@@ -64,25 +63,11 @@ test('k6 runtime: profiles, body errors, timeout, drain and insufficient VUs', {
 
   async function run(mode: MockMode, overrides: RunOverrides = {}): Promise<RunResult> {
     const output = join(directory, `${mode}-${overrides.PROFILE ?? 'mixed'}.json`);
-    const child = spawn(k6Binary, ['run', '--quiet', fileURLToPath(new URL('./baseline.ts', import.meta.url))], {
-      env: {
-        ...process.env, BASE_URL: `http://127.0.0.1:${port}/${mode}`, SUMMARY_PATH: output,
-        PHASE: 'measurement', PROFILE: 'mixed', RATE: '20', PRE_ALLOCATED_VUS: '20',
-        DURATION: '1s', REQUEST_TIMEOUT: '500ms', GRACEFUL_STOP: '1s', ...overrides,
-      },
-      stdio: ['ignore', 'pipe', 'pipe'],
+    const { code, report, markdown, log } = await runK6<BaselineReport>(k6Binary, new URL('./scenario.ts', import.meta.url), output, {
+      BASE_URL: `http://127.0.0.1:${port}/${mode}`,
+      PHASE: 'measurement', PROFILE: 'mixed', RATE: '20', PRE_ALLOCATED_VUS: '20',
+      DURATION: '1s', REQUEST_TIMEOUT: '500ms', GRACEFUL_STOP: '1s', ...overrides,
     });
-    let log = '';
-    child.stdout.on('data', (data: Buffer) => { log += data.toString(); });
-    child.stderr.on('data', (data: Buffer) => { log += data.toString(); });
-    const code = await new Promise<number | null>((resolve, reject) => {
-      child.on('error', reject);
-      child.on('close', resolve);
-    });
-    let report: BaselineReport;
-    try { report = JSON.parse(await readFile(output, 'utf8')) as BaselineReport; }
-    catch (error) { throw new Error(`Missing k6 report: ${log}`, { cause: error }); }
-    const markdown = await readFile(output.replace(/\.json$/, '.md'), 'utf8');
     assert.ok(markdown.startsWith(`# k6 ${report.phase}: ${report.valid ? 'PASS' : 'FAIL'}\n`));
     return { code, report, log };
   }

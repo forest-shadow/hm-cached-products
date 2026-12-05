@@ -29,14 +29,32 @@ infrastructure/
         product-service.json
   load-testing/
     k6/
-      baseline.ts
-      workload.ts
-      summary.ts
+      shared/
+        config.ts
+        http.ts
+        product-response.ts
+        report.ts
+        run-phases.sh
+        open-grafana.sh
+        runtime-test.ts
+      baseline/
+        scenario.ts
+        workload.ts
+        summary.ts
+        run.sh
+        pilot.sh
+        README.md
+      update/
+        scenario.ts
+        workload.ts
+        summary.ts
+        run.sh
+        compare.sh
+        README.md
       tsconfig.json
       tsconfig.test.json
       package.json
       package-lock.json
-      run.sh
       README.md
 ```
 
@@ -48,7 +66,7 @@ infrastructure/
 | `monitoring/grafana/provisioning/datasources/` | Автоматическое подключение источников данных Grafana, прежде всего Prometheus. |
 | `monitoring/grafana/provisioning/dashboards/` | Настройки загрузки dashboard из файлов. |
 | `monitoring/grafana/dashboards/` | JSON-описания dashboard Product Service для HTTP, SQL, пула соединений и ресурсов процесса сервиса. |
-| [`load-testing/k6/`](load-testing/k6/README.md) | Сценарий baseline чтения, команды запуска, проверки ответов и критерии пригодности прогона. |
+| [`load-testing/k6/`](load-testing/k6/README.md) | Сценарии baseline чтения и сравнения стратегий обновления, общие модули, команды запуска и проверки пригодности. |
 
 ## Связь с приложением и результатами
 

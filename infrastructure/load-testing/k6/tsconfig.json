@@ -13,5 +13,6 @@
     "types": ["k6"],
     "lib": ["ES2020", "DOM"]
   },
-  "include": ["baseline.ts", "workload.ts", "summary.ts"]
+  "include": ["shared/**/*.ts", "baseline/**/*.ts", "update/**/*.ts"],
+  "exclude": ["**/*.test.ts", "shared/runtime-test.ts"]
 }

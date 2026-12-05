@@ -12,6 +12,7 @@ import { check } from 'k6';
 import exec from 'k6/execution';
 import { Counter, Gauge, Rate, Trend } from 'k6/metrics';
 
+import { isJSON, isTimeout, responseJSON } from '../shared/http.ts';
 import { countBounds, isValidResponseBody, readConfig, selectRequest } from './workload.ts';
 import type { Popularity, Route, TrafficCounts, WorkloadRequest } from './workload.ts';
 import { createSummaryOutput } from './summary.ts';
@@ -41,9 +42,6 @@ const expectedTrafficBounds = countBounds(config);
 // The callback defines success for built-in HTTP metrics. Validate the body
 // separately: status 200 alone does not guarantee a correct response.
 const expectedStatus = http.expectedStatuses(200);
-// k6 uses separate error codes for HTTP request and TCP connection timeouts.
-const HTTP_REQUEST_TIMEOUT = 1050;
-const TCP_DIAL_TIMEOUT = 1211;
 
 // Declare metrics in the init context, as required by k6. Start and completion
 // counters reveal requests interrupted before their results could be recorded.
@@ -181,17 +179,10 @@ function sendRequest(request: WorkloadRequest, tags: RequestTags): Response {
 // check records three individual results and returns their combined boolean.
 // Custom metrics use this value to identify valid responses.
 function checkResponse(response: Response, request: WorkloadRequest, tags: RequestTags): boolean {
-  let body: unknown;
-  try {
-    body = response.json();
-  } catch (_) {
-    // An undefined body fails validation while the iteration continues recording the failure.
-  }
-
-  const contentType = response.headers['Content-Type'] || response.headers['content-type'] || '';
+  const body = responseJSON(response);
   return check(response, {
     'status is 200': (r) => r.status === 200,
-    'content type is JSON': () => /^application\/json(?:\s*;|$)/i.test(contentType),
+    'content type is JSON': () => isJSON(response),
     'body matches requested resource': () => isValidResponseBody(body, request),
   }, tags);
 }
@@ -201,7 +192,7 @@ function checkResponse(response: Response, request: WorkloadRequest, tags: Reque
 function recordRequestFinished({
   request, response, passed, tags, responseCompletedAt, offerEndMs,
 }: RequestResult): void {
-  const timedOut = response.error_code === HTTP_REQUEST_TIMEOUT || response.error_code === TCP_DIAL_TIMEOUT;
+  const timedOut = isTimeout(response);
   completedRequests.add(1, tags);
   successRate.add(passed, tags);
   failedRequests.add(passed ? 0 : 1, tags);

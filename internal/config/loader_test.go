@@ -21,7 +21,8 @@ func TestLoadFromDir(t *testing.T) {
 	overriddenHTTP.Addr = ":9090"
 	// PostgreSQL is now required by Config.Validate, even in HTTP config tests.
 	postgresConfig := PostgresConfig{
-		DSN: "postgres://localhost/test",
+		DSN:                   "postgres://localhost/test",
+		ProductUpdateStrategy: ProductUpdateVersioned,
 		Pool: PoolConfig{
 			MaxOpenConns: 20, MaxIdleConns: 5,
 			ConnMaxLifetime: 30 * time.Minute, ConnMaxIdleTime: 5 * time.Minute,

@@ -64,7 +64,7 @@ Go-тесты проверяют конкретные свойства сист�
 
 ## Реализация и навигация
 
-- Сценарии и команды k6: [infrastructure/load-testing/k6/README.md](../../infrastructure/load-testing/k6/README.md). Сейчас доступен baseline чтения; остальные сценарии добавляются по этапам.
+- Сценарии и команды k6: [infrastructure/load-testing/k6/README.md](../../infrastructure/load-testing/k6/README.md). Доступны baseline чтения и сравнение стратегий обновления; остальные сценарии добавляются по этапам.
 - Конфигурации и проверки мониторинга: [infrastructure/monitoring/README.md](../../infrastructure/monitoring/README.md).
 - Общие команды Go-тестов и требования этапов: [корневой README](../../README.md#тестирование).
 

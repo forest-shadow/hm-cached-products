@@ -70,7 +70,8 @@ func run(cfg config.Config, log *logger.Logger) error {
 
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- server.ListenAndServe() }()
-	log.Info("starting HTTP server", "addr", cfg.HttpServer.Addr)
+	log.Info("starting HTTP server", "addr", cfg.HttpServer.Addr,
+		"product_update_strategy", cfg.Postgres.ProductUpdateStrategy)
 
 	select {
 	case <-signalCtx.Done():
@@ -101,7 +102,7 @@ func newPostgresStorage(ctx context.Context, cfg config.PostgresConfig, metrics 
 	if err != nil {
 		return nil, nil, fmt.Errorf("open PostgreSQL: %w", err)
 	}
-	repository := productsrepo.New(db, cfg.OperationTimeout, metrics.ObservePostgresQuery)
+	repository := productsrepo.New(db, cfg.OperationTimeout, cfg.ProductUpdateStrategy, metrics.ObservePostgresQuery)
 	metrics.RegisterDBPoolMetrics(db.Stats)
 	return db, repository, nil
 }

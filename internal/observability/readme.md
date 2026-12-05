@@ -58,7 +58,7 @@ HTTP `route` берётся из `r.Pattern`, например `GET /products/{i
 
 Обе HTTP-метрики содержат `status` с кодом ответа. Это позволяет вычислять серверные p50/p95/p99 отдельно для успешных ответов, конфликтов `409` и внутренних ошибок. Клиентские задержки по-прежнему измеряются генератором нагрузки отдельно от серверных.
 
-В [PostgreSQL-репозитории](../adapters/postgres/products/repository.go) инструментированы операции `create_product`, `get_product`, `lock_product`, `update_product`, `delete_product`, `get_product_stats`. Результаты: `ok`, `not_found` при `sql.ErrNoRows`, `error` при остальных ошибках. Один `Update` может дать два наблюдения: чтение с блокировкой и изменение.
+В [PostgreSQL-репозитории](../adapters/postgres/products/repository.go) инструментированы операции `create_product`, `get_product`, `lock_product`, `update_product`, `check_product_exists`, `delete_product`, `get_product_stats`. Результаты: `ok`, `not_found` при `sql.ErrNoRows`, `error` при остальных ошибках. В `select_for_update` изменение даёт два наблюдения: чтение с блокировкой и запись. В `versioned_update` успешное обновление даёт одно наблюдение; отсутствие результата уточняется отдельным `check_product_exists`. Для `update_product` результат `not_found` означает отсутствие совпадения по ID и версии, включая будущий HTTP `409`; он не равнозначен HTTP `404`.
 
 ## Текущие границы и ограничения
 

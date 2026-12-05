@@ -54,6 +54,7 @@ services:
         condition: service_completed_successfully
     environment:
       APP_ENV: local
+      APP_POSTGRES_PRODUCT_UPDATE_STRATEGY: ${APP_POSTGRES_PRODUCT_UPDATE_STRATEGY:-versioned_update}
       APP_POSTGRES_DSN: ${APP_POSTGRES_DSN:-postgres://postgres:postgres@postgres:5432/products?sslmode=disable&connect_timeout=5}
     ports:
       - "127.0.0.1:18080:8080"

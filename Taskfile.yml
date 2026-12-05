@@ -37,7 +37,21 @@ tasks:
       PREPARATION_DURATION: '{{.PREPARATION_DURATION | default "10s"}}'
       MEASURE_DURATION: '{{.MEASURE_DURATION | default "1m"}}'
     cmds:
-      - bash infrastructure/load-testing/k6/pilot.sh
+      - bash infrastructure/load-testing/k6/baseline/pilot.sh
+
+  load:update:
+    desc: prepare the benchmark stack, open Grafana, and run both update strategies once
+    silent: true
+    env:
+      OPEN_GRAFANA: '{{.OPEN_GRAFANA | default "true"}}'
+      PROFILE: '{{.PROFILE | default "single_product"}}'
+      SHARED_PRODUCTS: '{{.SHARED_PRODUCTS | default "3"}}'
+      RATE: '{{.RATE | default "200"}}'
+      PRE_ALLOCATED_VUS: '{{.PRE_ALLOCATED_VUS | default "100"}}'
+      PREPARATION_DURATION: '{{.PREPARATION_DURATION | default "10s"}}'
+      MEASURE_DURATION: '{{.MEASURE_DURATION | default "1m"}}'
+    cmds:
+      - bash infrastructure/load-testing/k6/update/compare.sh
 
   test:integration:
     desc: run PostgreSQL repository integration tests (requires Docker)

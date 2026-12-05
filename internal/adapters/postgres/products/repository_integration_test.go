@@ -24,29 +24,36 @@ import (
 
 func TestRepositoryIntegration(t *testing.T) {
 	db := newIntegrationDB(t)
-	repository := New(db, 5*time.Second, nil)
 
-	// Subtests share a disposable database and run sequentially. A transaction
-	// around each test would not isolate Repository.Update/Delete's own transactions.
-	for _, tc := range []struct {
-		name string
-		run  func(*testing.T, *sqlx.DB, *Repository)
-	}{
-		{"create get and delete", testRepositoryCRUD},
-		{"missing products", testRepositoryMissing},
-		{"update metadata and conflicts", testRepositoryUpdate},
-		{"failed update rolls back", testRepositoryUpdateRollback},
-		{"concurrent updates", testRepositoryConcurrentUpdates},
-		{"statistics boundaries and UTC days", testRepositoryStats},
-		{"table lock respects deadline", testRepositoryLockTimeout},
-		{"pool exhaustion respects deadline", testRepositoryPoolTimeout},
-		{"canceled caller context", testRepositoryCanceledContext},
-		{"caller deadline precedes repository deadline", testRepositoryCallerDeadline},
+	// Exercise the same contract against both algorithms in one disposable database.
+	for _, strategy := range []config.ProductUpdateStrategy{
+		config.ProductUpdateSelectForUpdate, config.ProductUpdateVersioned,
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Remove migration seeds as well as data from the preceding test.
-			mustExec(t, db, `TRUNCATE products, product_views RESTART IDENTITY`)
-			tc.run(t, db, repository)
+		t.Run(string(strategy), func(t *testing.T) {
+			repository := New(db, 5*time.Second, strategy, nil)
+			// Subtests share a disposable database and run sequentially. A transaction
+			// around each test would not isolate Repository.Update/Delete's own transactions.
+			for _, tc := range []struct {
+				name string
+				run  func(*testing.T, *sqlx.DB, *Repository)
+			}{
+				{"create get and delete", testRepositoryCRUD},
+				{"missing products", testRepositoryMissing},
+				{"update metadata and conflicts", testRepositoryUpdate},
+				{"failed update rolls back", testRepositoryUpdateRollback},
+				{"concurrent updates", testRepositoryConcurrentUpdates},
+				{"statistics boundaries and UTC days", testRepositoryStats},
+				{"table lock respects deadline", testRepositoryLockTimeout},
+				{"pool exhaustion respects deadline", testRepositoryPoolTimeout},
+				{"canceled caller context", testRepositoryCanceledContext},
+				{"caller deadline precedes repository deadline", testRepositoryCallerDeadline},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					// Remove migration seeds as well as data from the preceding test.
+					mustExec(t, db, `TRUNCATE products, product_views RESTART IDENTITY`)
+					tc.run(t, db, repository)
+				})
+			}
 		})
 	}
 }
@@ -360,7 +367,7 @@ func testRepositoryLockTimeout(t *testing.T, db *sqlx.DB, repository *Repository
 	// The helper uses a 200 ms operation timeout and a 2 s test deadline to prevent hanging.
 	assertReadDeadlines(t, db, created.ID)
 	// Writes must also time out, including Update and Delete inside their transactions.
-	assertWriteDeadlines(t, db, created)
+	assertWriteDeadlines(t, db, created, repository.updateStrategy)
 
 	// Release the lock, then check that data is unchanged and new reads and writes succeed.
 	if err := tx.Rollback(); err != nil {
@@ -402,7 +409,7 @@ func testRepositoryPoolTimeout(t *testing.T, db *sqlx.DB, repository *Repository
 	// Get and Stats must time out while acquiring a connection, before any SQL runs.
 	assertReadDeadlines(t, db, created.ID)
 	// Writes must also respect the deadline when they cannot acquire a connection.
-	assertWriteDeadlines(t, db, created)
+	assertWriteDeadlines(t, db, created, repository.updateStrategy)
 	// All five operations must register a pool wait; cumulative wait time must also increase.
 	poolAfter := db.Stats()
 	waitCountIncrease := poolAfter.WaitCount - poolBefore.WaitCount
@@ -523,10 +530,10 @@ func assertRepositoryOperationError(t *testing.T, ctx context.Context, operation
 }
 
 // assertWriteDeadlines runs while the caller holds a table lock or all pool connections.
-func assertWriteDeadlines(t *testing.T, db *sqlx.DB, before product.Product) {
+func assertWriteDeadlines(t *testing.T, db *sqlx.DB, before product.Product, strategy config.ProductUpdateStrategy) {
 	t.Helper()
 	const operationTimeout = 200 * time.Millisecond
-	repository := New(db, operationTimeout, nil)
+	repository := New(db, operationTimeout, strategy, nil)
 	for _, operation := range repositoryWriteOperations(repository, before, t.Name()+"/interrupted") {
 		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 		defer cancel()
@@ -596,7 +603,7 @@ func assertReadDeadlines(t *testing.T, db *sqlx.DB, id int64) {
 		// Allow scheduling delays while keeping a broken deadline test bounded.
 		maxWait = 2 * time.Second
 	)
-	repository := New(db, operationTimeout, nil)
+	repository := New(db, operationTimeout, config.ProductUpdateSelectForUpdate, nil)
 	for _, tc := range []struct {
 		name string
 		read func(context.Context) error

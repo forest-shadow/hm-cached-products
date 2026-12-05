@@ -10,6 +10,7 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	"github.com/forest-shadow/hm-cached-products/internal/application"
+	"github.com/forest-shadow/hm-cached-products/internal/config"
 	"github.com/forest-shadow/hm-cached-products/internal/product"
 )
 
@@ -19,14 +20,16 @@ type Repository struct {
 	db               *sqlx.DB
 	operationTimeout time.Duration
 	observe          QueryObserver
+	updateStrategy   config.ProductUpdateStrategy
 }
 
-// New creates a product repository using the provided database pool.
-func New(db *sqlx.DB, operationTimeout time.Duration, observe QueryObserver) *Repository {
+// New creates a product repository with a strategy validated at application startup.
+func New(db *sqlx.DB, operationTimeout time.Duration, strategy config.ProductUpdateStrategy, observe QueryObserver) *Repository {
 	return &Repository{
 		db:               db,
 		operationTimeout: operationTimeout,
 		observe:          observe,
+		updateStrategy:   strategy,
 	}
 }
 
@@ -100,39 +103,18 @@ func (r *Repository) Update(ctx context.Context, id, expectedVersion int64, inpu
 	}
 	defer tx.Rollback()
 
-	start := time.Now()
+	// Both algorithms share transaction boundaries and the operation deadline.
 	var row productRow
-	err = tx.GetContext(ctx, &row, `
-		SELECT id, name, price, version, updated_at
-		FROM products WHERE id = $1 FOR UPDATE
-	`, id)
-	r.observeQuery("lock_product", start, err)
-
-	if errors.Is(err, sql.ErrNoRows) {
-		return product.Product{}, fmt.Errorf("%s: %w", op, application.ErrNotFound)
+	switch r.updateStrategy {
+	case config.ProductUpdateSelectForUpdate:
+		row, err = r.updateSelectForUpdate(ctx, tx, id, expectedVersion, input)
+	case config.ProductUpdateVersioned:
+		row, err = r.updateVersioned(ctx, tx, id, expectedVersion, input)
+	default:
+		err = fmt.Errorf("unsupported product update strategy %q", r.updateStrategy)
 	}
 	if err != nil {
-		return product.Product{}, fmt.Errorf("%s: lock product: %w", op, err)
-	}
-	// Check the version before comparing fields: even an unchanged request
-	// must not succeed against a stale version of the product.
-	if row.Version != expectedVersion {
-		return product.Product{}, fmt.Errorf("%s: %w", op, application.ErrConflict)
-	}
-
-	if row.Name != input.Name || row.Price != input.Price {
-		start = time.Now()
-		err = tx.GetContext(ctx, &row, `
-			UPDATE products
-			SET name = $3, price = $4, version = version + 1, updated_at = now()
-			WHERE id = $1 AND version = $2
-			RETURNING id, name, price, version, updated_at
-		`, id, expectedVersion, input.Name, input.Price)
-		r.observeQuery("update_product", start, err)
-
-		if err != nil {
-			return product.Product{}, fmt.Errorf("%s: update product: %w", op, err)
-		}
+		return product.Product{}, fmt.Errorf("%s: %w", op, err)
 	}
 	if err := tx.Commit(); err != nil {
 		return product.Product{}, fmt.Errorf("%s: commit transaction: %w", op, err)

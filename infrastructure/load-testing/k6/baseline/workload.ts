@@ -2,37 +2,19 @@
 // validation results. No k6 runtime dependencies are needed, so Node tests
 // can verify these functions without running the API.
 
-export type Phase = 'preparation' | 'measurement';
+import { iterationBounds, readRunConfig } from '../shared/config.ts';
+import type { Environment, RunConfig } from '../shared/config.ts';
+import { isProductResponse } from '../shared/product-response.ts';
+export { parseDuration } from '../shared/config.ts';
+export type { Phase } from '../shared/config.ts';
 export type WorkloadProfile = 'product_only' | 'stats_only' | 'mixed';
 export type Route = 'product' | 'stats';
 export type Popularity = 'hot' | 'other';
-type Environment = Record<string, string | undefined>;
 type JsonObject = Record<string, unknown>;
 
-export interface Duration {
-  /** Original k6 notation, such as "500ms" or "2m". */
-  text: string;
-  ms: number;
-}
-
-/**
- * Validated settings for scheduling, HTTP requests, and reporting.
- * Both phases use this type; each instance configures one run selected by phase.
- */
-export interface Config {
-  phase: Phase;
+/** Shared run settings plus the baseline GET mix and expected volume. */
+export interface Config extends RunConfig {
   profile: WorkloadProfile;
-  /** Scheduled iterations per second; each sends one GET. */
-  rate: number;
-  duration: Duration;
-  timeout: Duration;
-  gracefulStop: Duration;
-  /** Normalized HTTP(S) base URL without a trailing slash. */
-  baseURL: string;
-  summaryPath: string;
-  /** Fixed number of preallocated virtual users. */
-  vus: number;
-  /** Scheduled volume before boundary rounding. */
   expectedRequests: number;
 }
 
@@ -72,88 +54,14 @@ const PRODUCT_SLOTS = 70;
 const HOT_GROUP_SIZE = 5; // Four requests to the hot ID, one to another ID.
 const DISTRIBUTION_CYCLE = BLOCK_SIZE * OTHER_PRODUCT_IDS.length;
 
-// Accept decimal integers from the environment: invalid configuration
-// must stop the run before any requests are generated.
-function readPositiveInteger(env: Environment, name: string, fallback: number): number {
-  const raw = env[name] ?? String(fallback);
-  const value = Number(raw);
-  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value <= 0) {
-    throw new Error(`${name} must be a positive safe integer`);
-  }
-  return value;
-}
-
-// Pass the duration text to k6 options; use milliseconds to calculate
-// the expected request volume and the report's time boundaries.
-export function parseDuration(raw: string, name: string): Duration {
-  const match = /^(\d+)(ms|s|m|h)$/.exec(raw);
-  const units: Record<string, number> = { ms: 1, s: 1000, m: 60000, h: 3600000 };
-  const ms = match ? Number(match[1]) * units[match[2]] : NaN;
-  if (!Number.isSafeInteger(ms) || ms <= 0) {
-    throw new Error(`${name} must be a positive duration such as 500ms, 30s or 2m`);
-  }
-  return { text: raw, ms };
-}
-
-// Read environment variables, apply defaults, and validate the run settings.
-// Return a Config object for one run of the selected phase (preparation or measurement).
-// baseline.ts uses it to configure k6 options and HTTP requests; summary.ts uses it
-// to validate traffic counts, calculate rates, and include run settings in the report.
-// Throw on invalid settings during script initialization, before any requests are sent.
+// Workload-specific validation builds on the common phase and HTTP settings.
 export function readConfig(env: Environment): Config {
-  // Reject legacy parameters instead of silently ignoring them: run.sh
-  // translates preparation and measurement durations into PHASE and DURATION.
-  for (const name of ['WARMUP_DURATION', 'PREPARATION_DURATION', 'MEASURE_DURATION']) {
-    if (env[name] !== undefined) {
-      throw new Error(`Use PHASE and DURATION instead of ${name}; see README.md`);
-    }
-  }
-  // The phase defines the run's purpose; the profile defines its HTTP request mix.
-  const phase = env.PHASE ?? 'measurement';
-  if (!['preparation', 'measurement'].includes(phase)) {
-    throw new Error('PHASE must be preparation or measurement');
-  }
+  const common = readRunConfig(env);
   const profile = env.PROFILE ?? 'mixed';
   if (!(PROFILES as readonly string[]).includes(profile)) {
     throw new Error(`PROFILE must be one of: ${PROFILES.join(', ')}`);
   }
-  const rate = readPositiveInteger(env, 'RATE', 20);
-  const duration = parseDuration(env.DURATION ?? (phase === 'preparation' ? '10s' : '2m'), 'DURATION');
-  const timeout = parseDuration(env.REQUEST_TIMEOUT ?? '5s', 'REQUEST_TIMEOUT');
-  const gracefulStop = parseDuration(env.GRACEFUL_STOP ?? '10s', 'GRACEFUL_STOP');
-  // Leave time for the HTTP call to finish and its result to be processed
-  // after new iteration arrivals stop.
-  if (gracefulStop.ms <= timeout.ms) {
-    throw new Error('GRACEFUL_STOP must be greater than REQUEST_TIMEOUT');
-  }
-  // Calculate the scheduled count; verify the generated load using actual
-  // counters after the run, rather than relying solely on the configured RATE.
-  const expectedRequests = rate * duration.ms / 1000;
-  if (expectedRequests < 1 || !Number.isSafeInteger(Math.ceil(expectedRequests))) {
-    throw new Error('RATE × DURATION must produce at least one request and fit a safe integer');
-  }
-  // Resource paths are appended to the base URL. Strip trailing slashes and
-  // reject queries or fragments that would change the resulting URL's meaning.
-  const baseURL = (env.BASE_URL ?? 'http://api:8080').replace(/\/+$/, '');
-  if (!/^https?:\/\/[^\s/?#@:]+(?::\d+)?(?:\/[^\s?#]*)?$/.test(baseURL)) {
-    throw new Error('BASE_URL must be an HTTP(S) URL without credentials, query or fragment');
-  }
-  const summaryPath = env.SUMMARY_PATH ?? 'k6-summary.json';
-  if (!summaryPath || ['stdout', 'stderr'].includes(summaryPath)) {
-    throw new Error('SUMMARY_PATH must be a file path');
-  }
-  return {
-    phase: phase as Phase,
-    profile: profile as WorkloadProfile,
-    rate,
-    duration,
-    timeout,
-    gracefulStop,
-    baseURL,
-    summaryPath,
-    vus: readPositiveInteger(env, 'PRE_ALLOCATED_VUS', 20),
-    expectedRequests,
-  };
+  return { ...common, profile: profile as WorkloadProfile, expectedRequests: common.expectedIterations };
 }
 
 // The global iteration number produces a reproducible request sequence
@@ -204,9 +112,7 @@ export function countBounds(config: Config): TrafficBounds {
   // Allow for duration boundary effects by rounding the expected count and adding ±1 iteration.
   // Derive route and popularity bounds from the allowed sequence prefix lengths.
   // A separate threshold still forbids dropped_iterations.
-  const lower = Math.max(1, Math.floor(config.expectedRequests) - 1);
-  const upper = Math.ceil(config.expectedRequests) + 1;
-  if (!Number.isSafeInteger(upper)) throw new Error('Request count bounds exceed a safe integer');
+  const { lower, upper } = iterationBounds(config);
   return { lower: expectedCounts(lower, config.profile), upper: expectedCounts(upper, config.profile) };
 }
 
@@ -226,18 +132,8 @@ export function isValidResponseBody(
   if (!isObject(body)) return false;
 
   return request.route === 'product'
-    ? isValidProductBody(body, request.id)
+    ? isProductResponse(body, request.id)
     : isValidStatsBody(body, request.id);
-}
-
-function isValidProductBody(body: JsonObject, requestedId: number): boolean {
-  return body.id === requestedId &&
-    typeof body.name === 'string' && body.name.trim().length > 0 &&
-    // Seed data includes an int64 max price that JSON.parse cannot represent exactly.
-    // Validate the price's type and sign rather than exact int64 representation.
-    typeof body.price === 'number' && Number.isInteger(body.price) && body.price >= 0 &&
-    isNonNegativeInteger(body.version) && body.version > 0 &&
-    isTimestamp(body.updated_at);
 }
 
 function isValidStatsBody(body: JsonObject, requestedId: number): boolean {
