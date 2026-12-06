@@ -1,4 +1,4 @@
-// Pure report construction for the update workload, using the baseline's helpers.
+// Pure report construction for the update workload, using shared report helpers.
 import { iterationBounds } from '../shared/config.ts';
 import { formatNumber, formatTable, latencySummary, metricCount, readWindow, summaryOutput, thresholdsPassed, toUTC } from '../shared/report.ts';
 import type { K6Summary, SummaryOutput } from '../shared/report.ts';

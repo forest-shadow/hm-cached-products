@@ -32,4 +32,4 @@ run_id="$(date -u +%Y%m%dT%H%M%SZ)_$(git rev-parse --short HEAD)_pilot"
 # Delegate phase execution, report validation, and artifact storage to run.sh.
 # Inherit workload settings from the environment, with a one-minute pilot measurement.
 MEASURE_DURATION="${MEASURE_DURATION:-1m}" \
-  bash infrastructure/load-testing/k6/baseline/run.sh "artifacts/baseline/pilot/$run_id"
+  bash infrastructure/load-testing/k6/read/run.sh "artifacts/baseline/pilot/$run_id"

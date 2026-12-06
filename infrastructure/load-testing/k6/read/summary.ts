@@ -45,7 +45,7 @@ interface ReportTraffic extends TrafficCounts {
   completed_with_drain_rps: number | null;
 }
 
-export interface BaselineReport {
+export interface ReadReport {
   schema_version: number;
   phase: Phase;
   /** run.sh checks this flag in addition to the k6 exit code. */
@@ -73,7 +73,7 @@ export function createSummaryOutput(
 
 // Present the same measured values in saved reports and terminal output.
 // This pure formatter also supports summaries from previously completed runs.
-export function formatSummary(report: BaselineReport): string {
+export function formatSummary(report: ReadReport): string {
   const { config, traffic, window } = report;
   const durationSeconds = parseDuration(config.duration, 'duration').ms / 1000;
   const checks: [keyof ReportChecks, string][] = [
@@ -83,7 +83,7 @@ export function formatSummary(report: BaselineReport): string {
     ['profile_matches', 'Route and popularity distribution'],
     ['window_recorded', 'Measurement timestamps'],
   ];
-  const routes: [keyof BaselineReport['latency_success_ms'], string][] = [
+  const routes: [keyof ReadReport['latency_success_ms'], string][] = [
     ['all', 'All routes'], ['product', '/products/{id}'], ['stats', '/products/{id}/stats'],
   ];
   const failedThresholds = Object.entries(report.k6.metrics).flatMap(([metric, summary]) =>
@@ -148,7 +148,7 @@ function buildReport(
   data: K6Summary,
   config: Config,
   expectedTrafficBounds: TrafficBounds,
-): BaselineReport {
+): ReadReport {
   const metrics = data.metrics;
   // Validate the profile using started requests: unfinished requests were
   // also part of the offered load. Count completions and failures separately.

@@ -10,7 +10,7 @@
 go tool task load:update
 ```
 
-Задача вызывает [compare.sh](compare.sh): он создаёт benchmark-БД при отсутствии, применяет миграции, собирает API и запускает мониторинг. Для сравнения используются Compose-сервис `api` и БД `products_benchmark`; скрипт задаёт их адреса. Затем выполняет по одному прогону `select_for_update` и `versioned_update`, пересоздавая API для второй стратегии. В каждом прогоне подготовка и измерение разделены существующим `run.sh`. Если подготовка или измерение завершаются ошибкой, сравнение останавливается; результаты сохраняются для разбора.
+Задача вызывает [update-comparison.sh](../experiments/update-comparison.sh) из каталога [экспериментов](../experiments/README.md): он создаёт benchmark-БД при отсутствии, применяет миграции, собирает API и запускает мониторинг. Для сравнения используются Compose-сервис `api` и БД `products_benchmark`; скрипт задаёт их адреса. Затем выполняет по одному прогону `select_for_update` и `versioned_update`, пересоздавая API для второй стратегии. В каждом прогоне подготовка и измерение разделены существующим `run.sh`. Если подготовка или измерение завершаются ошибкой, сравнение останавливается; результаты сохраняются для разбора.
 
 По умолчанию: `single_product`, 200 попыток/с, 100 VU, 10 секунд подготовки и одна минута измерения для каждой стратегии. Это начальный уровень для сравнения с конкуренцией; при успешных чтениях создаётся около 400 HTTP-запросов/с. Видимость блокировок и отсутствие перегрузки проверяем по результатам прогона. Параметры можно переопределить:
 
@@ -21,7 +21,7 @@ go tool task load:update PROFILE=shared_products SHARED_PRODUCTS=3 RATE=500 PRE_
 Для прямого вызова те же настройки передаются через окружение:
 
 ```bash
-RATE=50 MEASURE_DURATION=30s bash infrastructure/load-testing/k6/update/compare.sh
+RATE=50 MEASURE_DURATION=30s bash infrastructure/load-testing/k6/experiments/update-comparison.sh
 ```
 
 Результаты двух стратегий находятся в `artifacts/baseline/update-comparison/<UTC>_<commit>/select_for_update/` и `versioned_update/`. Общий каталог сравнения не перезаписывается. API и мониторинг остаются работать; после завершения API использует `versioned_update`. После проверки готовности Grafana автоматически открывается один раз, перед первым прогоном; ссылка также выводится в консоль. `go tool task load:update OPEN_GRAFANA=false` отключает открытие браузера. Ошибка открытия не прерывает сравнение. Серверные метрики сохраняются в Prometheus; их выгрузка по UTC-окнам описана ниже.
@@ -57,9 +57,9 @@ RATE=50 MEASURE_DURATION=30s bash infrastructure/load-testing/k6/update/compare.
 | `GRACEFUL_STOP` | `15s` | Завершение начатых итераций; должно быть больше двух HTTP-тайм-аутов. |
 | `BASE_URL` | `http://api:8080` | Адрес API из контейнера k6. |
 
-При прямом запуске `k6 run infrastructure/load-testing/k6/update/scenario.ts` задаём `PHASE`, `DURATION` и `SUMMARY_PATH`, как для baseline. Переменные `PREPARATION_DURATION` и `MEASURE_DURATION` обрабатывает только обёртка.
+При прямом запуске `k6 run infrastructure/load-testing/k6/update/scenario.ts` задаём `PHASE`, `DURATION` и `SUMMARY_PATH`, как для сценария чтения. Переменные `PREPARATION_DURATION` и `MEASURE_DURATION` обрабатывает только обёртка.
 
-`compare.sh` и `load:update` задают для обоих вариантов свои значения по умолчанию: `RATE=200`, `PRE_ALLOCATED_VUS=100`, `MEASURE_DURATION=1m`. Одиночный `run.sh` сохраняет более низкую нагрузку из таблицы.
+`experiments/update-comparison.sh` и `load:update` задают для обоих вариантов свои значения по умолчанию: `RATE=200`, `PRE_ALLOCATED_VUS=100`, `MEASURE_DURATION=1m`. Одиночный `run.sh` сохраняет более низкую нагрузку из таблицы.
 
 Профили:
 
@@ -71,7 +71,7 @@ RATE=50 MEASURE_DURATION=30s bash infrastructure/load-testing/k6/update/compare.
 
 ## Ручной запуск каждой стратегии
 
-Команды выполняем из корня репозитория. Нужны те же Docker Compose, Bash, Python 3 и мониторинг, что для [baseline](../baseline/README.md#подготовка-стенда).
+Команды выполняем из корня репозитория. Нужны те же Docker Compose, Bash, Python 3 и мониторинг, что для [ручной подготовки baseline](../experiments/README.md#ручная-подготовка-baseline).
 
 ```bash
 export APP_POSTGRES_DSN='postgres://postgres:postgres@postgres:5432/products_benchmark?sslmode=disable&connect_timeout=5'

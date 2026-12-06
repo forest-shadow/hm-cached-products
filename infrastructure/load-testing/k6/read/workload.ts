@@ -12,7 +12,7 @@ export type Route = 'product' | 'stats';
 export type Popularity = 'hot' | 'other';
 type JsonObject = Record<string, unknown>;
 
-/** Shared run settings plus the baseline GET mix and expected volume. */
+/** Shared run settings plus the read workload GET mix and expected volume. */
 export interface Config extends RunConfig {
   profile: WorkloadProfile;
   expectedRequests: number;

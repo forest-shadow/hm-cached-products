@@ -37,7 +37,7 @@ tasks:
       PREPARATION_DURATION: '{{.PREPARATION_DURATION | default "10s"}}'
       MEASURE_DURATION: '{{.MEASURE_DURATION | default "1m"}}'
     cmds:
-      - bash infrastructure/load-testing/k6/baseline/pilot.sh
+      - bash infrastructure/load-testing/k6/experiments/baseline-pilot.sh
 
   load:update:
     desc: prepare the benchmark stack, open Grafana, and run both update strategies once
@@ -51,7 +51,7 @@ tasks:
       PREPARATION_DURATION: '{{.PREPARATION_DURATION | default "10s"}}'
       MEASURE_DURATION: '{{.MEASURE_DURATION | default "1m"}}'
     cmds:
-      - bash infrastructure/load-testing/k6/update/compare.sh
+      - bash infrastructure/load-testing/k6/experiments/update-comparison.sh
 
   test:integration:
     desc: run PostgreSQL repository integration tests (requires Docker)

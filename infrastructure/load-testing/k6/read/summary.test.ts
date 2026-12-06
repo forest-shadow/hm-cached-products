@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { countBounds, readConfig } from './workload.ts';
 import { createSummaryOutput } from './summary.ts';
 import type { Config } from './workload.ts';
-import type { BaselineReport, K6Summary } from './summary.ts';
+import type { ReadReport, K6Summary } from './summary.ts';
 
 /** Fixture with an editable, known threshold; other metrics may be removed. */
 interface TestMeasurement extends K6Summary {
@@ -40,9 +40,9 @@ function measurement(): TestMeasurement {
   };
 }
 
-function report(data: K6Summary, runConfig: Config = config): BaselineReport {
+function report(data: K6Summary, runConfig: Config = config): ReadReport {
   const outputs = createSummaryOutput(data, runConfig, countBounds(runConfig));
-  return JSON.parse(outputs[runConfig.summaryPath]) as BaselineReport;
+  return JSON.parse(outputs[runConfig.summaryPath]) as ReadReport;
 }
 
 test('report distinguishes completions in the offer window from the full collection envelope', () => {
@@ -115,7 +115,7 @@ test('no observations produce an invalid report with explicit missing windows an
 test('console and Markdown reports show the same results and retain machine-readable boundaries', () => {
   const outputs = createSummaryOutput(measurement(), config, countBounds(config));
   const markdown = outputs['report.md'];
-  const json = JSON.parse(outputs['report.json']) as BaselineReport;
+  const json = JSON.parse(outputs['report.json']) as ReadReport;
   assert.ok(markdown.startsWith('# k6 measurement: PASS\n'));
   assert.match(markdown, /One iteration sends one HTTP GET/);
   assert.ok(markdown.includes(
@@ -157,6 +157,6 @@ test('readable report paths follow the JSON file and remain distinct for other e
     const runConfig = { ...config, summaryPath };
     const outputs = createSummaryOutput(measurement(), runConfig, countBounds(runConfig));
     assert.ok(outputs[markdownPath].startsWith('# k6 measurement:'));
-    assert.equal((JSON.parse(outputs[summaryPath]) as BaselineReport).valid, true);
+    assert.equal((JSON.parse(outputs[summaryPath]) as ReadReport).valid, true);
   }
 });

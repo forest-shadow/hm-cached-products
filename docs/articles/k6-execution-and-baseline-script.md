@@ -1,4 +1,4 @@
-# Как k6 выполняет нагрузочный сценарий: разбор baseline/scenario.ts
+# Как k6 выполняет нагрузочный сценарий: разбор read/scenario.ts
 
 ## Что такое k6
 
@@ -10,19 +10,19 @@
 
 k6 управляет расписанием итераций, выделяет виртуальных пользователей для их выполнения и собирает метрики. JavaScript-сценарий описывает действия одной итерации и условия успешного теста. Поэтому в нагрузочном скрипте не требуется собственный цикл, который запускает запросы с нужной частотой.
 
-Разберём эту модель на [scenario.ts](../../infrastructure/load-testing/k6/baseline/scenario.ts), который читает карточки товаров и статистику. Правила нагрузки находятся в [workload.ts](../../infrastructure/load-testing/k6/baseline/workload.ts), построение отчёта — в [summary.ts](../../infrastructure/load-testing/k6/baseline/summary.ts), точка запуска — [run.sh](../../infrastructure/load-testing/k6/baseline/run.sh), общий механизм двух фаз — [run-phases.sh](../../infrastructure/load-testing/k6/shared/run-phases.sh). В Compose проекта закреплён k6 2.4.0. Объяснение основано на текущем коде и документации k6; численные примеры ниже иллюстрируют модель, а не результаты измерения API.
+Разберём эту модель на [scenario.ts](../../infrastructure/load-testing/k6/read/scenario.ts), который читает карточки товаров и статистику. Правила нагрузки находятся в [workload.ts](../../infrastructure/load-testing/k6/read/workload.ts), построение отчёта — в [summary.ts](../../infrastructure/load-testing/k6/read/summary.ts), точка запуска — [run.sh](../../infrastructure/load-testing/k6/read/run.sh), общий механизм двух фаз — [run-phases.sh](../../infrastructure/load-testing/k6/shared/run-phases.sh). В Compose проекта закреплён k6 2.4.0. Объяснение основано на текущем коде и документации k6; численные примеры ниже иллюстрируют модель, а не результаты измерения API.
 
-Команды подготовки стенда, параметры запуска и форматы артефактов находятся в [README сценария](../../infrastructure/load-testing/k6/baseline/README.md). Методика сравнения реализаций описана в [методике нагрузочного тестирования](<../testing/baseline-and-cache-load-testing.md>).
+Параметры запуска и форматы артефактов находятся в [README сценария](../../infrastructure/load-testing/k6/read/README.md), подготовка стенда — в [README экспериментов](../../infrastructure/load-testing/k6/experiments/README.md). Методика сравнения реализаций описана в [методике нагрузочного тестирования](<../testing/baseline-and-cache-load-testing.md>).
 
 ## Как k6 работает внутри
 
 ### Движок, TypeScript и JavaScript
 
-k6 запускается как самостоятельная программа; точка входа нашего сценария — `k6 run infrastructure/load-testing/k6/baseline/scenario.ts`. Его движок написан на Go, а JavaScript исполняется во встроенном движке Sobek. Сценарий задаёт действия и настройки теста, а k6 обеспечивает исполнение, сетевой обмен и сбор измерений. [Устройство модулей k6](https://grafana.com/docs/k6/latest/using-k6/modules/), [связь Go и JavaScript](https://grafana.com/docs/k6/latest/extensions/create/go-js-bridge/).
+k6 запускается как самостоятельная программа; точка входа нашего сценария — `k6 run infrastructure/load-testing/k6/read/scenario.ts`. Его движок написан на Go, а JavaScript исполняется во встроенном движке Sobek. Сценарий задаёт действия и настройки теста, а k6 обеспечивает исполнение, сетевой обмен и сбор измерений. [Устройство модулей k6](https://grafana.com/docs/k6/latest/using-k6/modules/), [связь Go и JavaScript](https://grafana.com/docs/k6/latest/extensions/create/go-js-bridge/).
 
 Исходники проекта написаны на **TypeScript** — языке, расширяющем JavaScript описаниями типов параметров, результатов и объектов. k6 сам преобразует `.ts` в JavaScript перед исполнением, удаляя типы. Проверка типов выполняется отдельно командой `npm --prefix infrastructure/load-testing/k6 run typecheck`; запуск k6 её не заменяет. Импорты `import type` используются только для этой проверки и в исполняемый код не попадают. [Поддержка TypeScript в k6](https://grafana.com/docs/k6/latest/using-k6/javascript-typescript-compatibility-mode/).
 
-Импорт `k6/http` предоставляет JavaScript-интерфейс HTTP-клиента движка. Когда скрипт вызывает `http.get()`, управление переходит в реализацию этого модуля; она выполняет сетевой запрос и возвращает объект ответа в JavaScript. Файлы `workload.ts` и `summary.ts`, напротив, содержат обычные функции нашего сценария. Для исполнения `baseline/scenario.ts` используется среда k6 со своими модулями и API; Node.js используется в проекте для отдельных тестов чистых функций и HTTP mock.
+Импорт `k6/http` предоставляет JavaScript-интерфейс HTTP-клиента движка. Когда скрипт вызывает `http.get()`, управление переходит в реализацию этого модуля; она выполняет сетевой запрос и возвращает объект ответа в JavaScript. Файлы `workload.ts` и `summary.ts`, напротив, содержат обычные функции нашего сценария. Для исполнения `read/scenario.ts` используется среда k6 со своими модулями и API; Node.js используется в проекте для отдельных тестов чистых функций и HTTP mock.
 
 ### Планировщик и исполнители
 
@@ -104,7 +104,7 @@ flowchart TD
 
 ### Init context
 
-Верхний уровень `baseline/scenario.ts` читает `__ENV`, вычисляет ожидаемые количества запросов и объявляет метрики:
+Верхний уровень `read/scenario.ts` читает `__ENV`, вычисляет ожидаемые количества запросов и объявляет метрики:
 
 ```js
 const config = readConfig(__ENV);
@@ -133,7 +133,7 @@ export const options = {
       gracefulStop: config.gracefulStop.text,
     },
   },
-  // Остальные настройки см. в baseline/scenario.ts.
+  // Остальные настройки см. в read/scenario.ts.
 };
 ```
 
@@ -239,7 +239,7 @@ successDuration[request.route].add(response.timings.duration, tags);
 
 k6 агрегирует метрики и передаёт их в `handleSummary(data)`. Это не ещё одна итерация: функция формирует результат всего процесса. [Механизм custom summary](https://grafana.com/docs/k6/latest/results-output/end-of-test/custom-summary/).
 
-В `baseline/scenario.ts` обработчик делегирует построение отчёта чистой функции из `summary.ts`:
+В `read/scenario.ts` обработчик делегирует построение отчёта чистой функции из `summary.ts`:
 
 ```js
 export function handleSummary(data) {
@@ -266,7 +266,7 @@ measurement: 2 минуты подачи → завершение запросо
 
 Подготовка выполняет те же чтения и создаёт серверную активность: соединения пула API, обращения к страницам PostgreSQL и заполнение включённого серверного кэша. Второй процесс создаёт новые клиентские соединения. Между фазами есть фактическое время запуска второго процесса; при коротком TTL кэш за этот промежуток может измениться. Степень прогрева нужно оценивать по наблюдениям стенда, а не только по наличию подготовительной фазы.
 
-Если подготовка провалилась, измерение не запускается. При `PREPARATION_DURATION=0s` обёртка пропускает подготовку. Это не очищает Redis, L1 или буферы PostgreSQL и не доказывает холодное состояние сервиса. Прямой запуск `baseline/scenario.ts` по умолчанию выполняет только измерение.
+Если подготовка провалилась, измерение не запускается. При `PREPARATION_DURATION=0s` обёртка пропускает подготовку. Это не очищает Redis, L1 или буферы PostgreSQL и не доказывает холодное состояние сервиса. Прямой запуск `read/scenario.ts` по умолчанию выполняет только измерение.
 
 ## Как читать код последовательно
 

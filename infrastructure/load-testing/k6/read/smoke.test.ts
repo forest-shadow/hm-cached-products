@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { runK6 } from '../shared/runtime-test.ts';
 import { PROFILES } from './workload.ts';
 import type { Phase, WorkloadProfile } from './workload.ts';
-import type { BaselineReport } from './summary.ts';
+import type { ReadReport } from './summary.ts';
 
 type MockMode = 'ok' | 'wrong-body' | 'http-error' | 'slow' | 'timeout';
 
@@ -22,7 +22,7 @@ interface RunOverrides {
 
 interface RunResult {
   code: number | null;
-  report: BaselineReport;
+  report: ReadReport;
   log: string;
 }
 
@@ -31,7 +31,7 @@ const binary = process.env.K6_BINARY;
 test('k6 runtime: profiles, body errors, timeout, drain and insufficient VUs', { skip: !binary }, async (t) => {
   assert.ok(binary);
   const k6Binary = binary;
-  const directory = await mkdtemp(join(tmpdir(), 'baseline-k6-'));
+  const directory = await mkdtemp(join(tmpdir(), 'read-k6-'));
   const server = http.createServer((request, response) => {
     const [, mode, , idString, stats] = (request.url ?? '/').split('/');
     const id = Number(idString);
@@ -63,7 +63,7 @@ test('k6 runtime: profiles, body errors, timeout, drain and insufficient VUs', {
 
   async function run(mode: MockMode, overrides: RunOverrides = {}): Promise<RunResult> {
     const output = join(directory, `${mode}-${overrides.PROFILE ?? 'mixed'}.json`);
-    const { code, report, markdown, log } = await runK6<BaselineReport>(k6Binary, new URL('./scenario.ts', import.meta.url), output, {
+    const { code, report, markdown, log } = await runK6<ReadReport>(k6Binary, new URL('./scenario.ts', import.meta.url), output, {
       BASE_URL: `http://127.0.0.1:${port}/${mode}`,
       PHASE: 'measurement', PROFILE: 'mixed', RATE: '20', PRE_ALLOCATED_VUS: '20',
       DURATION: '1s', REQUEST_TIMEOUT: '500ms', GRACEFUL_STOP: '1s', ...overrides,

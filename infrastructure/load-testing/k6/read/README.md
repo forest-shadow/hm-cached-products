@@ -1,6 +1,6 @@
-# Baseline чтения с k6
+# Нагрузка чтения с k6
 
-[scenario.ts](scenario.ts) создаёт воспроизводимую нагрузку на чтение карточек и статистики. [run.sh](run.sh) задаёт параметры baseline и через общий [run-phases.sh](../shared/run-phases.sh) запускает подготовку и измерение, сохраняет результаты и проверяет пригодность обеих фаз.
+[scenario.ts](scenario.ts) создаёт воспроизводимую нагрузку на чтение карточек и статистики. [run.sh](run.sh) задаёт параметры нагрузки чтения и через общий [run-phases.sh](../shared/run-phases.sh) запускает подготовку и измерение, сохраняет результаты и проверяет пригодность обеих фаз.
 
 Выбор инструментов и распределение ответственности закреплены в [стратегии тестирования](../../../../docs/testing/README.md). Методика эксперимента описана в [baseline-and-cache-load-testing.md](<../../../../docs/testing/baseline-and-cache-load-testing.md>), серверные показатели — в [baseline-metrics.md](<../../../../docs/observability/baseline-metrics.md>).
 
@@ -13,10 +13,9 @@
 | Файл | Назначение |
 | --- | --- |
 | `scenario.ts` | Настройки k6, метрики и последовательность одной итерации: начало → GET → проверки → результат. |
-| `workload.ts` | Правила конфигурации baseline, выбора запросов, ожидаемого распределения и проверки ответа. |
-| `summary.ts` | Проверки пригодности, RPS и отчёт baseline с использованием общих функций. |
-| `pilot.sh` | Подготовка стенда, ожидание API и Grafana, открытие dashboard и вызов `run.sh`. |
-| `run.sh` | Точка запуска baseline; выбирает сценарий и его значения по умолчанию. |
+| `workload.ts` | Правила конфигурации чтения, выбора запросов, ожидаемого распределения и проверки ответа. |
+| `summary.ts` | Проверки пригодности, RPS и отчёт нагрузки чтения с использованием общих функций. |
+| `run.sh` | Точка запуска нагрузки чтения; выбирает сценарий и его значения по умолчанию. |
 | `workload.test.ts`, `summary.test.ts` | Проверки правил нагрузки, контрактов и отчёта без API. |
 | `smoke.test.ts` | Контрактные проверки настоящим k6 на локальном HTTP mock. |
 
@@ -24,7 +23,7 @@
 
 ## Порядок выполнения и назначение функций
 
-Baseline использует общие модули из `shared/`. Особенности сценария обновления описаны в [update/README.md](../update/README.md).
+Сценарий чтения использует общие модули из `shared/`. Особенности сценария обновления описаны в [update/README.md](../update/README.md).
 
 ### Прогон (run): последовательность фаз
 
@@ -96,67 +95,20 @@ Baseline использует общие модули из `shared/`. Особе
 
 ## Подготовка стенда
 
-Для пилотного запуска есть одна задача Taskfile:
+Сценарий работает с готовым HTTP API: baseline без кэша, Redis или L1 + L2 выбираются конфигурацией приложения. `run.sh` использует `--no-deps` и не запускает и не перенастраивает API. Для сопоставимых прогонов сохраняем одинаковые данные, профиль, интенсивность и бюджет VU.
 
-```bash
-go tool task load:pilot
-```
+Для контейнерного запуска нужны Docker Compose, Bash и Python 3. k6 исполняет `read/scenario.ts` напрямую; отдельная сборка и npm-зависимости для подачи нагрузки не требуются. Node.js 22.6+ и npm нужны для разработки и тестов скрипта. Проверка типов выполняется отдельно от запуска k6.
 
-Taskfile передаёт параметры скрипту [pilot.sh](pilot.sh). Скрипт создаёт benchmark-БД при отсутствии, применяет миграции, собирает и запускает API и мониторинг, дожидается готовности API и dashboard, открывает Grafana и вызывает существующий `run.sh`. Параметры пилота по умолчанию: `mixed`, 20 запросов/с, 20 VU, 10 секунд подготовки и 1 минута измерения. API и мониторинг остаются работать после завершения.
-
-Параметры можно переопределить при явном запуске задачи:
-
-```bash
-go tool task load:pilot RATE=50 MEASURE_DURATION=30s OPEN_GRAFANA=false
-```
-
-Параметры передаются скрипту через секцию `env:` задачи. По стандартным правилам Task уже экспортированная переменная окружения имеет приоритет над значением из этой секции.
-
-Тот же скрипт можно вызвать напрямую:
-
-```bash
-RATE=50 MEASURE_DURATION=30s OPEN_GRAFANA=false \
-  bash infrastructure/load-testing/k6/baseline/pilot.sh
-```
-
-`OPEN_GRAFANA=false` отключает открытие браузера; ссылка на dashboard выводится в любом случае. В WSL задача открывает браузер Windows. Ошибка открытия браузера не прерывает пилот. Результаты сохраняются в новом каталоге `artifacts/baseline/pilot/<UTC>_<commit>_pilot/` по правилам `run.sh`. Каталог `baseline/pilot` хранит технические проверки сценария и мониторинга; `baseline/load` — измерительные прогоны для итогового baseline. Существующие benchmark-данные не очищаются; этот пилот не заменяет проверку условий полноценного baseline.
-
-Задача выполняется только по явной команде `load:pilot`. Для её работы дополнительно нужен `curl`. Ниже приведены команды для раздельного ручного запуска стенда и нагрузки.
-
-Команды выполняются из корня репозитория. Нужны Docker Compose, Bash и Python 3; Node.js 22.6+ и npm нужны для разработки и тестов скрипта. В Compose закреплён k6 2.4.0 с digest. API, PostgreSQL и мониторинг запускаются отдельно от генератора.
-
-k6 запускает `baseline/scenario.ts` напрямую и сам преобразует TypeScript в JavaScript. Отдельная сборка и установка npm-зависимостей для подачи нагрузки не требуются. Типы проверяются отдельной командой: запуск k6 не выполняет статическую проверку.
-
-Для baseline используем выделенную БД `products_benchmark`. `APP_POSTGRES_DSN` передаётся и API, и сервису миграций, чтобы они работали с одной БД:
-
-```bash
-export APP_POSTGRES_DSN='postgres://postgres:postgres@postgres:5432/products_benchmark?sslmode=disable&connect_timeout=5'
-docker compose run --rm benchmark-db
-docker compose run --rm --build migrate
-docker compose up --build -d api postgres-metrics prometheus grafana
-
-docker compose exec -T postgres psql -U postgres -d products_benchmark \
-  -c 'SELECT current_database(), (SELECT count(*) FROM products) AS products, (SELECT count(*) FROM product_views) AS views;'
-docker compose exec -T postgres psql -U postgres -d products_benchmark \
-  -c "SELECT datname, count(*) FROM pg_stat_activity WHERE usename = 'postgres' AND backend_type = 'client backend' GROUP BY datname;"
-curl --fail http://localhost:18080/health
-curl --fail http://localhost:18080/products/3
-curl --fail 'http://localhost:18080/products/3/stats?window=24h'
-curl --fail http://localhost:19090/api/v1/targets
-```
-
-Проверяем сид: 7 товаров с ID `1`–`7`, 68 просмотров. Миграция повторно не восстанавливает изменённый сид: для сравнения нужна заранее подготовленная одинаковая БД без записей между прогонами. Учитываем время создания сида: статистика использует скользящее окно `24h`. API должен быть готов, а targets Prometheus — доступны. В Grafana выбираем `products_benchmark` для панелей PostgreSQL.
-
-`run.sh` использует `--no-deps`: запуск генератора не запускает и не перенастраивает API. Для измерения без подготовки и холодного кэша предварительные GET из примера пропускаем, а состояние кэша готовим отдельно.
+Подготовка инфраструктуры описана в [experiments/README.md](../experiments/README.md): [пилот baseline](../experiments/README.md#пилот-baseline) запускается через `go tool task load:pilot`, а [ручная подготовка baseline](../experiments/README.md#ручная-подготовка-baseline) позволяет отдельно поднять стенд и проверить данные перед измерениями.
 
 ## Запуск
 
-Один каталог соответствует одному профилю, уровню RPS и повтору. Существующий каталог не перезаписывается, в том числе после неудачного прогона:
+Один каталог соответствует одному режиму приложения, профилю, уровню RPS и повтору. Ниже показан запуск для baseline; для режима с кэшем используем тот же `run.sh` и каталог соответствующего этапа, например `artifacts/cache-aside/load/<run-id>/`. Существующий каталог не перезаписывается, в том числе после неудачного прогона:
 
 ```bash
 run_id="$(date -u +%Y%m%dT%H%M%SZ)_$(git rev-parse --short HEAD)"
 PROFILE=mixed RATE=20 PRE_ALLOCATED_VUS=20 \
-  bash infrastructure/load-testing/k6/baseline/run.sh "artifacts/baseline/load/$run_id"
+  bash infrastructure/load-testing/k6/read/run.sh "artifacts/baseline/load/$run_id"
 ```
 
 Для 200 RPS используем отдельный каталог и заранее выбранный бюджет VU:
@@ -164,7 +116,7 @@ PROFILE=mixed RATE=20 PRE_ALLOCATED_VUS=20 \
 ```bash
 run_id="$(date -u +%Y%m%dT%H%M%SZ)_$(git rev-parse --short HEAD)_200"
 PROFILE=mixed RATE=200 PRE_ALLOCATED_VUS=40 \
-  bash infrastructure/load-testing/k6/baseline/run.sh "artifacts/baseline/load/$run_id"
+  bash infrastructure/load-testing/k6/read/run.sh "artifacts/baseline/load/$run_id"
 ```
 
 40 VU — стартовая настройка для пилота. При 200 RPS средняя итерация около 200 мс уже занимает весь такой бюджет; разброс задержек требует запаса. Сначала калибруем VU, затем фиксируем одинаковое значение для сравниваемых реализаций. Автоматического увеличения `maxVUs` нет.
@@ -174,7 +126,7 @@ PROFILE=mixed RATE=200 PRE_ALLOCATED_VUS=40 \
 ```bash
 run_id="$(date -u +%Y%m%dT%H%M%SZ)_smoke"
 PREPARATION_DURATION=2s MEASURE_DURATION=20s \
-  bash infrastructure/load-testing/k6/baseline/run.sh "artifacts/baseline/load/$run_id"
+  bash infrastructure/load-testing/k6/read/run.sh "artifacts/baseline/load/$run_id"
 ```
 
 Это проверка запуска и контрактов, её результаты не объявляем baseline. Для итогового сравнения выполняем не менее пяти повторов каждого варианта на каждом уровне, чередуя варианты. Сохраняем отдельные результаты и разброс; p95/p99 разных прогонов не усредняем.
@@ -201,7 +153,7 @@ PREPARATION_DURATION=2s MEASURE_DURATION=20s \
 
 ```bash
 BASE_URL=http://localhost:18080 PHASE=measurement DURATION=2m \
-  SUMMARY_PATH=/tmp/k6-summary.json k6 run infrastructure/load-testing/k6/baseline/scenario.ts
+  SUMMARY_PATH=/tmp/k6-summary.json k6 run infrastructure/load-testing/k6/read/scenario.ts
 python3 -c 'import json; r=json.load(open("/tmp/k6-summary.json")); assert r["valid"] is True, r["checks"]'
 ```
 

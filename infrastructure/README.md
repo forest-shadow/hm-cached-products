@@ -37,19 +37,21 @@ infrastructure/
         run-phases.sh
         open-grafana.sh
         runtime-test.ts
-      baseline/
+      read/
         scenario.ts
         workload.ts
         summary.ts
         run.sh
-        pilot.sh
         README.md
       update/
         scenario.ts
         workload.ts
         summary.ts
         run.sh
-        compare.sh
+        README.md
+      experiments/
+        baseline-pilot.sh
+        update-comparison.sh
         README.md
       tsconfig.json
       tsconfig.test.json
@@ -66,7 +68,8 @@ infrastructure/
 | `monitoring/grafana/provisioning/datasources/` | Автоматическое подключение источников данных Grafana, прежде всего Prometheus. |
 | `monitoring/grafana/provisioning/dashboards/` | Настройки загрузки dashboard из файлов. |
 | `monitoring/grafana/dashboards/` | JSON-описания dashboard Product Service для HTTP, SQL, пула соединений и ресурсов процесса сервиса. |
-| [`load-testing/k6/`](load-testing/k6/README.md) | Сценарии baseline чтения и сравнения стратегий обновления, общие модули, команды запуска и проверки пригодности. |
+| [`load-testing/k6/`](load-testing/k6/README.md) | Сценарии чтения и обновления, общие модули, команды запуска и проверки пригодности. |
+| [`load-testing/k6/experiments/`](load-testing/k6/experiments/README.md) | Подготовка стенда и организация пилота baseline и сравнения стратегий обновления. |
 
 ## Связь с приложением и результатами
 

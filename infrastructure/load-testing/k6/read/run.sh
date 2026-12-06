@@ -3,11 +3,11 @@
 set -euo pipefail
 
 if [[ $# != 1 ]]; then
-  echo 'Usage: bash infrastructure/load-testing/k6/baseline/run.sh artifacts/<stage>/load/<new-run-id>' >&2
+  echo 'Usage: bash infrastructure/load-testing/k6/read/run.sh artifacts/<stage>/load/<new-run-id>' >&2
   exit 2
 fi
 
 export PROFILE=${PROFILE:-mixed}
 export GRACEFUL_STOP=${GRACEFUL_STOP:-10s}
 source "$(dirname -- "$0")/../shared/run-phases.sh"
-run_phases baseline/scenario.ts "$1"
+run_phases read/scenario.ts "$1"
