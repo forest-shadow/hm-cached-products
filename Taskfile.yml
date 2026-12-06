@@ -39,6 +39,19 @@ tasks:
     cmds:
       - bash infrastructure/load-testing/k6/experiments/baseline-pilot.sh
 
+  load:baseline:
+    desc: prepare the benchmark stack and measure reads at 20 and 200 RPS
+    silent: true
+    env:
+      OPEN_GRAFANA: '{{.OPEN_GRAFANA | default "true"}}'
+      PROFILE: '{{.PROFILE | default "mixed"}}'
+      PRE_ALLOCATED_VUS_20: '{{.PRE_ALLOCATED_VUS_20 | default "20"}}'
+      PRE_ALLOCATED_VUS_200: '{{.PRE_ALLOCATED_VUS_200 | default "40"}}'
+      PREPARATION_DURATION: '{{.PREPARATION_DURATION | default "10s"}}'
+      MEASURE_DURATION: '{{.MEASURE_DURATION | default "2m"}}'
+    cmds:
+      - bash infrastructure/load-testing/k6/experiments/baseline-load.sh
+
   load:update:
     desc: prepare the benchmark stack, open Grafana, and run both update strategies once
     silent: true

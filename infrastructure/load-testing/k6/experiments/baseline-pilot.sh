@@ -5,6 +5,7 @@
 set -euo pipefail
 # Resolve Compose configuration and artifact paths from the repository root.
 cd -- "$(dirname -- "$0")/../../../.."
+jq --version >/dev/null
 
 # Use the same dedicated database for migrations and the API.
 export APP_POSTGRES_DSN='postgres://postgres:postgres@postgres:5432/products_benchmark?sslmode=disable&connect_timeout=5'
@@ -33,3 +34,5 @@ run_id="$(date -u +%Y%m%dT%H%M%SZ)_$(git rev-parse --short HEAD)_pilot"
 # Inherit workload settings from the environment, with a one-minute pilot measurement.
 MEASURE_DURATION="${MEASURE_DURATION:-1m}" \
   bash infrastructure/load-testing/k6/read/run.sh "artifacts/baseline/pilot/$run_id"
+bash infrastructure/load-testing/k6/shared/export-prometheus.sh \
+  "artifacts/baseline/pilot/$run_id/k6-summary.json"

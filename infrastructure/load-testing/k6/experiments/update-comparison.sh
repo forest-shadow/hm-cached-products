@@ -2,6 +2,7 @@
 # Prepare the benchmark stack and run each update strategy once.
 set -euo pipefail
 cd -- "$(dirname -- "$0")/../../../.."
+jq --version >/dev/null
 
 # Both runs use the dedicated benchmark database and identical workload settings.
 export APP_POSTGRES_DSN='postgres://postgres:postgres@postgres:5432/products_benchmark?sslmode=disable&connect_timeout=5'
@@ -41,6 +42,9 @@ for strategy in select_for_update versioned_update; do
   docker compose logs --tail=20 api
   UPDATE_STRATEGY="$strategy" \
     bash infrastructure/load-testing/k6/update/run.sh "$comparison_dir/$strategy"
+  # Capture the previous API's final scrapes before switching strategies.
+  bash infrastructure/load-testing/k6/shared/export-prometheus.sh \
+    "$comparison_dir/$strategy/k6-summary.json"
 done
 
 printf '\nComparison complete: %s\n' "$comparison_dir"
