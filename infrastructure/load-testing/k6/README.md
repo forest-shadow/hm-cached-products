@@ -7,7 +7,7 @@
 
 У каждого сценария свои `scenario.ts`, `workload.ts`, `summary.ts`, тесты и `run.sh`. Они описывают действия HTTP-клиента и запускаются против уже подготовленного API. Общие функции находятся непосредственно в `shared/`, инструменты TypeScript и npm — в корне этого каталога.
 
-Организация конкретных экспериментов вынесена в [experiments/](experiments/README.md): `baseline-pilot.sh` готовит стенд и запускает пилот чтения, `baseline-load.sh` запускает сессию baseline на 20 и 200 RPS с отдельными результатами каждого уровня, `update-comparison.sh` переключает стратегии API и запускает обновления. Команды Taskfile: `go tool task load:pilot`, `go tool task load:baseline` и `go tool task load:update`. Режим приложения, инфраструктура и путь артефактов относятся к эксперименту; добавление кэша само по себе не требует копии сценария чтения.
+Организация конкретных экспериментов вынесена в [experiments/](experiments/README.md): `baseline-pilot.sh` готовит стенд и запускает пилот чтения, `baseline-load.sh` запускает сессию baseline на 20 и 200 RPS с отдельными результатами каждого уровня, `cache-aside-load.sh` выполняет пять повторов Cache-Aside с теми же параметрами нагрузки, что и сохранённый baseline, `update-comparison.sh` переключает стратегии API и запускает обновления. Команды Taskfile: `go tool task load:pilot`, `go tool task load:baseline`, `go tool task load:cache-aside` и `go tool task load:update`. Режим приложения, инфраструктура и путь артефактов относятся к эксперименту; добавление кэша само по себе не требует копии сценария чтения.
 
 ## Общие модули
 
@@ -18,6 +18,7 @@
 | [shared/product-response.ts](shared/product-response.ts) | Общий контракт ответа товара для чтения и обновления. |
 | [shared/report.ts](shared/report.ts) | Типы summary k6, чтение счётчиков и временных границ, таблицы и вывод JSON/Markdown. |
 | [shared/run-phases.sh](shared/run-phases.sh) | Запуск подготовки и измерения, сохранение логов, проверка exit code и пригодности отчёта. |
+| [shared/wait-http.sh](shared/wait-http.sh) | Проверка HTTP-готовности сервисов с повторами; выводит только окончательную ошибку, если сервис не стал доступен. |
 | [shared/open-grafana.sh](shared/open-grafana.sh) | Открытие dashboard на хосте для пилота и сравнения; `OPEN_GRAFANA=false` отключает браузер. |
 | [shared/export-prometheus.sh](shared/export-prometheus.sh) | Выгрузка исходных samples Prometheus по окну k6; используется экспериментами и запускается отдельно для существующих отчётов. |
 | [shared/runtime-test.ts](shared/runtime-test.ts) | Запуск k6 и чтение временных отчётов для тестов обоих сценариев на HTTP mock. |

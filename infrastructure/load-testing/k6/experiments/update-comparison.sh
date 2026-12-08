@@ -34,8 +34,7 @@ for strategy in select_for_update versioned_update; do
 
   # Readiness is checked after each API restart, before preparation or measurement.
   for endpoint in http://localhost:18080/health http://localhost:13000/api/dashboards/uid/product-service; do
-    curl --fail --silent --show-error --retry 30 --retry-all-errors \
-      --retry-delay 1 --retry-max-time 60 --max-time 3 "$endpoint" >/dev/null
+    bash infrastructure/load-testing/k6/shared/wait-http.sh "$endpoint"
   done
   if [[ $strategy == select_for_update ]]; then
     bash infrastructure/load-testing/k6/shared/open-grafana.sh "$grafana_url"

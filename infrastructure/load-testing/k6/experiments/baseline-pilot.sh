@@ -20,8 +20,7 @@ docker compose up --build -d api postgres-metrics prometheus grafana
 # Require a responsive API and provisioned Grafana dashboard before generating load.
 # Abort preparation if either endpoint remains unavailable after the bounded retries.
 for endpoint in http://localhost:18080/health http://localhost:13000/api/dashboards/uid/product-service; do
-  curl --fail --silent --show-error --retry 30 --retry-all-errors \
-    --retry-delay 1 --retry-max-time 60 --max-time 3 "$endpoint" >/dev/null
+  bash infrastructure/load-testing/k6/shared/wait-http.sh "$endpoint"
 done
 
 # Show recent activity for the benchmark database with automatic dashboard refresh.

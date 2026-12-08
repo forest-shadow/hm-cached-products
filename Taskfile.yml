@@ -40,10 +40,11 @@ tasks:
       - bash infrastructure/load-testing/k6/experiments/baseline-pilot.sh
 
   load:baseline:
-    desc: prepare the benchmark stack and measure reads at 20 and 200 RPS
+    desc: prepare the benchmark stack and repeat reads at 20 and 200 RPS
     silent: true
     env:
       OPEN_GRAFANA: '{{.OPEN_GRAFANA | default "true"}}'
+      REPEATS: '{{.REPEATS | default "1"}}'
       PROFILE: '{{.PROFILE | default "mixed"}}'
       PRE_ALLOCATED_VUS_20: '{{.PRE_ALLOCATED_VUS_20 | default "20"}}'
       PRE_ALLOCATED_VUS_200: '{{.PRE_ALLOCATED_VUS_200 | default "40"}}'
@@ -51,6 +52,15 @@ tasks:
       MEASURE_DURATION: '{{.MEASURE_DURATION | default "2m"}}'
     cmds:
       - bash infrastructure/load-testing/k6/experiments/baseline-load.sh
+
+  load:cache-aside:
+    desc: measure Cache-Aside five times at 20 and 200 RPS with the saved baseline workload
+    silent: true
+    env:
+      OPEN_GRAFANA: '{{.OPEN_GRAFANA | default "true"}}'
+      REPEATS: '{{.REPEATS | default "1"}}'
+    cmds:
+      - bash infrastructure/load-testing/k6/experiments/cache-aside-load.sh
 
   load:update:
     desc: prepare the benchmark stack, open Grafana, and run both update strategies once
