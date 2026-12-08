@@ -109,4 +109,4 @@ docker compose restart prometheus
 
 Конфигурация проверяется `promtool`; интеграционная проверка реального сбора и тесты результатов PromQL описаны в [README мониторинга](../README.md#проверка).
 
-Контракт метрик: [baseline-metrics.md](<../../../docs/observability/baseline-metrics.md>). Методика измерений: [baseline-and-cache-load-testing.md](<../../../docs/testing/baseline-and-cache-load-testing.md>). Общий принцип сбора: [Getting started](https://prometheus.io/docs/prometheus/latest/getting_started/).
+Контракт метрик: [baseline-metrics.md](<../../../docs/observability/baseline-metrics.md>). Методика измерений: [baseline-and-cache-load-testing.md](<../../../docs/load-testing/baseline-and-cache-load-testing.md>). Общий принцип сбора: [Getting started](https://prometheus.io/docs/prometheus/latest/getting_started/).

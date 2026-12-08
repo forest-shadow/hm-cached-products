@@ -12,7 +12,7 @@ k6 управляет расписанием итераций, выделяет 
 
 Разберём эту модель на [scenario.ts](../../infrastructure/load-testing/k6/read/scenario.ts), который читает карточки товаров и статистику. Правила нагрузки находятся в [workload.ts](../../infrastructure/load-testing/k6/read/workload.ts), построение отчёта — в [summary.ts](../../infrastructure/load-testing/k6/read/summary.ts), точка запуска — [run.sh](../../infrastructure/load-testing/k6/read/run.sh), общий механизм двух фаз — [run-phases.sh](../../infrastructure/load-testing/k6/shared/run-phases.sh). В Compose проекта закреплён k6 2.4.0. Объяснение основано на текущем коде и документации k6; численные примеры ниже иллюстрируют модель, а не результаты измерения API.
 
-Параметры запуска и форматы артефактов находятся в [README сценария](../../infrastructure/load-testing/k6/read/README.md), подготовка стенда — в [README экспериментов](../../infrastructure/load-testing/k6/experiments/README.md). Методика сравнения реализаций описана в [методике нагрузочного тестирования](<../testing/baseline-and-cache-load-testing.md>).
+Параметры запуска и форматы артефактов находятся в [README сценария](../../infrastructure/load-testing/k6/read/README.md), подготовка стенда — в [README экспериментов](../../infrastructure/load-testing/k6/experiments/README.md). Методика сравнения реализаций описана в [методике нагрузочного тестирования](<../load-testing/baseline-and-cache-load-testing.md>).
 
 ## Как k6 работает внутри
 

@@ -1,6 +1,6 @@
 # Сравнение стратегий обновления с k6
 
-[scenario.ts](scenario.ts) создаёт нагрузку на `PUT /products/{id}` через тот же HTTP-контракт для `select_for_update` и `versioned_update`. Один запуск проверяет одну уже выбранную в API стратегию. Начинаем с одного измерительного прогона каждой стратегии; дополнительные замеры нужны при неоднозначных результатах, как описано в [методике](../../../../docs/testing/update-locking-comparison.md).
+[scenario.ts](scenario.ts) создаёт нагрузку на `PUT /products/{id}` через тот же HTTP-контракт для `select_for_update` и `versioned_update`. Один запуск проверяет одну уже выбранную в API стратегию. Начинаем с одного измерительного прогона каждой стратегии; дополнительные замеры нужны при неоднозначных результатах, как описано в [методике](../../../../docs/load-testing/update-locking-comparison.md).
 
 [run.sh](run.sh) задаёт параметры обновлений и передаёт запуск фаз общему [run-phases.sh](../shared/run-phases.sh). Общие настройки находятся в [config.ts](../shared/config.ts), HTTP-проверки — в [http.ts](../shared/http.ts), функции отчётов — в [report.ts](../shared/report.ts). Правила обновлений находятся в [workload.ts](workload.ts), итоговый отчёт — в [summary.ts](summary.ts). Общая структура и команды разработки описаны в [родительском README](../README.md).
 

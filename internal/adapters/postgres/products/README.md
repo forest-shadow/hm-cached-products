@@ -11,7 +11,7 @@ postgres:
   product_update_strategy: versioned_update
 ```
 
-Допустимы `select_for_update` и `versioned_update`. Значение по умолчанию — `versioned_update`, выбранное по [результатам сравнения](../../../../docs/reports/update-comparison.md). `select_for_update` можно выбрать явно. Неизвестное или явно пустое значение в YAML отклоняется при загрузке конфигурации.
+Допустимы `select_for_update` и `versioned_update`. Значение по умолчанию — `versioned_update`, выбранное по [результатам сравнения](../../../../docs/load-testing/reports/update-comparison.md). `select_for_update` можно выбрать явно. Неизвестное или явно пустое значение в YAML отклоняется при загрузке конфигурации.
 
 `APP_POSTGRES_PRODUCT_UPDATE_STRATEGY` переопределяет YAML. В Compose переменная передаётся сервису `api`. Сам сервер PostgreSQL эту настройку не получает. Конфигурация читается при запуске API; выбранный вариант выводится в стартовый лог.
 
@@ -58,4 +58,4 @@ SQL observer сохраняет существующие результаты: `
 go tool task test:integration
 ```
 
-Тесты создают отдельный одноразовый PostgreSQL через Testcontainers и последовательно проверяют обе стратегии. Они не используют benchmark-БД. Методика сравнения — в [update-locking-comparison.md](../../../../docs/testing/update-locking-comparison.md).
+Тесты создают отдельный одноразовый PostgreSQL через Testcontainers и последовательно проверяют обе стратегии. Они не используют benchmark-БД. Методика сравнения — в [update-locking-comparison.md](../../../../docs/load-testing/update-locking-comparison.md).

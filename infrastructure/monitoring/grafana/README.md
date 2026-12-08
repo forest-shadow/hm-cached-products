@@ -95,4 +95,4 @@ Dashboard разделён на три группы: ресурсы процес
 
 При отсутствии данных сначала проверь диапазон времени, адрес источника и labels в запросе. Успешное подключение Grafana к Prometheus само по себе не подтверждает наличие нужного ряда.
 
-Контракт метрик находится в [baseline-metrics.md](<../../../docs/observability/baseline-metrics.md>), методика измерений — в [baseline-and-cache-load-testing.md](<../../../docs/testing/baseline-and-cache-load-testing.md>), общее назначение инфраструктуры — в [infrastructure/README.md](../../README.md).
+Контракт метрик находится в [baseline-metrics.md](<../../../docs/observability/baseline-metrics.md>), методика измерений — в [baseline-and-cache-load-testing.md](<../../../docs/load-testing/baseline-and-cache-load-testing.md>), общее назначение инфраструктуры — в [infrastructure/README.md](../../README.md).

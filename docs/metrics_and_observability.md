@@ -48,11 +48,16 @@
        README.md
 
    docs/
+     testing-strategy.md
+     load-testing/
+       README.md
+       baseline-and-cache-load-testing.md
+       update-locking-comparison.md
+       reports/
+         update-comparison.md
+         cache-comparison.md     # после сравнительных прогонов
      observability/
        baseline-metrics.md
-       baseline-load.md
-     reports/
-       cache-comparison.md
 
    artifacts/
      README.md
@@ -70,9 +75,11 @@
 
    Назначение документов:
    - [docs/observability/baseline-metrics.md](observability/baseline-metrics.md) — метрики, смысл labels и границы измерения.
-   - [docs/observability/baseline-load.md](observability/baseline-load.md) — методика подготовки, измерения и сравнения результатов.
+   - [docs/testing-strategy.md](testing-strategy.md) — принятый стек, ответственность инструментов и организация проверок по этапам.
+   - [docs/load-testing/README.md](load-testing/README.md) — навигация по методикам и отчётам нагрузочных экспериментов.
+   - [docs/load-testing/baseline-and-cache-load-testing.md](load-testing/baseline-and-cache-load-testing.md) — методика подготовки, измерения и сравнения результатов.
    - `tests/load/README.md` — команды запуска нагрузочного сценария после его реализации.
-   - `docs/reports/cache-comparison.md` — полученные результаты и выводы.
+   - `docs/load-testing/reports/cache-comparison.md` — полученные результаты и выводы.
    - `artifacts/<этап>/load/<run-id>/` — исходные результаты отдельных нагрузочных запусков. Общая схема для функциональных проверок, нагрузки и отказов описана в [artifacts/README.md](../artifacts/README.md). В Git достаточно сохранять выбранные артефакты, на которые ссылается итоговый отчёт.
 
    Для первого этапа метрик хватит следующего набора:

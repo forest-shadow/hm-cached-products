@@ -2,7 +2,7 @@
 
 [scenario.ts](scenario.ts) создаёт воспроизводимую нагрузку на чтение карточек и статистики. [run.sh](run.sh) задаёт параметры нагрузки чтения и через общий [run-phases.sh](../shared/run-phases.sh) запускает подготовку и измерение, сохраняет результаты и проверяет пригодность обеих фаз.
 
-Выбор инструментов и распределение ответственности закреплены в [стратегии тестирования](../../../../docs/testing/README.md). Методика эксперимента описана в [baseline-and-cache-load-testing.md](<../../../../docs/testing/baseline-and-cache-load-testing.md>), серверные показатели — в [baseline-metrics.md](<../../../../docs/observability/baseline-metrics.md>).
+Выбор инструментов и распределение ответственности закреплены в [стратегии тестирования](../../../../docs/testing-strategy.md). Методика эксперимента описана в [baseline-and-cache-load-testing.md](<../../../../docs/load-testing/baseline-and-cache-load-testing.md>), серверные показатели — в [baseline-metrics.md](<../../../../docs/observability/baseline-metrics.md>).
 
 Участники теста, модель нагрузки, выполнение запросов и обработка результатов разобраны в статье [«Как работает k6»](../../../../docs/articles/k6-load-test-execution.md).
 
