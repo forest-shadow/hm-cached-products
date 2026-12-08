@@ -11,6 +11,8 @@ jq --version >/dev/null
 
 # Migrations and API share a dedicated database; each session restores its seed.
 export APP_POSTGRES_DSN='postgres://postgres:postgres@postgres:5432/products_benchmark?sslmode=disable&connect_timeout=5'
+# Baseline must bypass Redis even when caching is enabled in the parent environment.
+export APP_REDIS_ADDR=''
 export BASE_URL=http://api:8080
 export PROFILE=${PROFILE:-mixed}
 export PREPARATION_DURATION=${PREPARATION_DURATION:-10s}

@@ -1,6 +1,6 @@
 # Grafana
 
-В этой директории хранятся настройки подключения Grafana к Prometheus и описания dashboard Product Service для наблюдения за сервисом товаров: HTTP-нагрузкой, задержками, SQL-вызовами, пулом соединений и ресурсами процесса.
+В этой директории хранятся настройки подключения Grafana к Prometheus и описания dashboard Product Service для наблюдения за сервисом товаров: HTTP-нагрузкой, задержками, SQL-вызовами, пулом соединений, кешем, вызовами Redis-клиента и ресурсами процесса.
 
 Prometheus собирает и хранит метрики приложения и [PostgreSQL exporter](../postgres-exporter/README.md). Grafana запрашивает их и отображает результаты, включая ожидания блокировок и открытые транзакции PostgreSQL. Сбор метрик настраивается в соседнем каталоге [prometheus/](../prometheus/README.md), запуск сервисов — в [compose.yaml](../../../compose.yaml).
 
@@ -42,7 +42,7 @@ grafana/
 
 ## Текущий dashboard
 
-Dashboard разделён на три группы: ресурсы процесса API (CPU и RSS), HTTP (RPS, доля 4xx/5xx и p50/p95/p99 по маршрутам и статусам) и PostgreSQL. Внутри PostgreSQL выделены SQL-операции, пул соединений API, блокировки и транзакции, состояние сбора серверных метрик. Фильтр «БД PostgreSQL» применяется только к серверным графикам блокировок и транзакций; остальные панели относятся к текущему API или состоянию exporter. Секции кэшей и outbox добавляются по мере реализации соответствующих метрик.
+Dashboard разделён на четыре группы: ресурсы процесса API (CPU и RSS), HTTP (RPS, доля 4xx/5xx и p50/p95/p99 по маршрутам и статусам), «Кеш и Redis-клиент» и PostgreSQL. Внутри PostgreSQL выделены SQL-операции, пул соединений API, блокировки и транзакции, состояние сбора серверных метрик. Фильтр «БД PostgreSQL» применяется только к серверным графикам блокировок и транзакций; остальные панели относятся к текущему API или состоянию exporter. В секции кеша показаны обращения hit/miss/error, доля попаданий для product и stats, заполнения и инвалидации, операции Redis-клиента и их задержки p50/p95/p99. Эти метрики собирает API; серверная статистика Redis потребовала бы отдельного exporter. Секция outbox добавляется по мере реализации соответствующих метрик.
 
 В JSON указан UID источника `prometheus`. При создании `provisioning/datasources/prometheus.yml` нужно задать этому подключению такой же `uid` и `jsonData.timeInterval: 5s`, соответствующий `scrape_interval` Prometheus. Запросы с `rate()` используют встроенную переменную Grafana `$__rate_interval`; она задаёт окно вычисления скорости с учётом частоты сбора. См. [настройку источника Prometheus](https://grafana.com/docs/grafana/latest/datasources/prometheus/configure/) и [редактор запросов](https://grafana.com/docs/grafana/latest/datasources/prometheus/query-editor/).
 
@@ -95,4 +95,4 @@ Dashboard разделён на три группы: ресурсы процес
 
 При отсутствии данных сначала проверь диапазон времени, адрес источника и labels в запросе. Успешное подключение Grafana к Prometheus само по себе не подтверждает наличие нужного ряда.
 
-Контракт метрик находится в [baseline-metrics.md](<../../../docs/observability/baseline-metrics.md>), методика измерений — в [baseline-and-cache-load-testing.md](<../../../docs/load-testing/baseline-and-cache-load-testing.md>), общее назначение инфраструктуры — в [infrastructure/README.md](../../README.md).
+Контракты метрик: [API и PostgreSQL](../../../docs/observability/baseline-metrics.md), [кеш и Redis-клиент](../../../docs/observability/cache-metrics.md); методика измерений — в [baseline-and-cache-load-testing.md](<../../../docs/load-testing/baseline-and-cache-load-testing.md>), общее назначение инфраструктуры — в [infrastructure/README.md](../../README.md).

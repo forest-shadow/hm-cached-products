@@ -56,6 +56,11 @@ services:
       APP_ENV: local
       APP_POSTGRES_PRODUCT_UPDATE_STRATEGY: ${APP_POSTGRES_PRODUCT_UPDATE_STRATEGY:-versioned_update}
       APP_POSTGRES_DSN: ${APP_POSTGRES_DSN:-postgres://postgres:postgres@postgres:5432/products?sslmode=disable&connect_timeout=5}
+      APP_REDIS_ADDR: ${APP_REDIS_ADDR:-}
+      APP_REDIS_NAMESPACE: ${APP_REDIS_NAMESPACE:-products}
+      APP_REDIS_TTL: ${APP_REDIS_TTL:-5m}
+      APP_REDIS_STATS_TTL: ${APP_REDIS_STATS_TTL:-30s}
+      APP_REDIS_TIMEOUT: ${APP_REDIS_TIMEOUT:-100ms}
     ports:
       - "127.0.0.1:18080:8080"
 
@@ -152,6 +157,17 @@ services:
     volumes:
       - ./infrastructure/load-testing/k6:/scripts:ro
       - ./artifacts:/results
+
+  redis:
+    image: redis:8.12.1-alpine@sha256:87c61606a75b9881ae72965b6c1e3a6d676294877cad108035812c34b06b7434
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:56379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
 
 volumes:
   postgres_data:

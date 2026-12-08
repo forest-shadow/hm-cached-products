@@ -114,6 +114,10 @@ func TestLoadFromDir(t *testing.T) {
 				t.Fatal(err)
 			}
 			tt.want.Postgres = postgresConfig
+			tt.want.Redis = RedisCacheConfig{
+				Namespace: "products", TTL: 5 * time.Minute,
+				StatsTTL: 30 * time.Second, Timeout: 100 * time.Millisecond,
+			}
 			if got != tt.want {
 				t.Fatalf("config = %+v, want %+v", got, tt.want)
 			}

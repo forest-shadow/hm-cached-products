@@ -9,6 +9,8 @@ jq --version >/dev/null
 
 # Use the same dedicated database for migrations and the API.
 export APP_POSTGRES_DSN='postgres://postgres:postgres@postgres:5432/products_benchmark?sslmode=disable&connect_timeout=5'
+# Baseline must bypass Redis even when caching is enabled in the parent environment.
+export APP_REDIS_ADDR=''
 # Create the benchmark database if missing and apply migrations, retaining existing data.
 docker compose run --rm -T benchmark-db
 docker compose run --rm --build -T migrate

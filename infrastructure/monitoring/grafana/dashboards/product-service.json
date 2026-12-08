@@ -10,7 +10,7 @@
   "editable": false,
   "graphTooltip": 1,
   "schemaVersion": 41,
-  "version": 4,
+  "version": 5,
   "refresh": "5s",
   "time": {
     "from": "now-15m",
@@ -48,7 +48,7 @@
           "value": "products"
         },
         "options": [],
-        "description": "Выбор БД для серверных метрик блокировок и транзакций. HTTP, ресурсы процесса, SQL-вызовы и пул относятся к запущенному API и не фильтруются этой переменной."
+        "description": "Выбор БД для серверных метрик блокировок и транзакций. HTTP, ресурсы процесса, SQL-вызовы, пул, кеш и Redis-клиент относятся к запущенному API и не фильтруются этой переменной."
       }
     ]
   },
@@ -68,7 +68,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "**БД PostgreSQL** выбирает базу только для серверных графиков блокировок и транзакций. HTTP, CPU, RSS, SQL-вызовы и пул относятся к запущенному API.\n\nHTTP учитывает маршруты `/products`; `/health` и `/metrics` исключены. Перцентили — оценки по бакетам серверной гистограммы, отдельно по маршруту и статусу; клиентские задержки измеряет k6. Доля 4xx/5xx включает ожидаемые `404` и `409`.\n\nCPU и RSS относятся к процессу API: 1 ядро ≈ 1 CPU-секунда/с. SQL-графики показывают инструментированные вызовы репозитория; команды управления транзакциями не учитываются."
+        "content": "**БД PostgreSQL** выбирает базу только для серверных графиков блокировок и транзакций. HTTP, CPU, RSS, SQL-вызовы, пул, кеш и Redis-клиент относятся к запущенному API.\n\nHTTP учитывает маршруты `/products`; `/health` и `/metrics` исключены. Перцентили — оценки по бакетам серверной гистограммы, отдельно по маршруту и статусу; клиентские задержки измеряет k6. Доля 4xx/5xx включает ожидаемые `404` и `409`.\n\nCPU и RSS относятся к процессу API: 1 ядро ≈ 1 CPU-секунда/с. SQL-графики показывают инструментированные вызовы репозитория; команды управления транзакциями не учитываются.\n\nКеш показывает логические результаты для product и stats; Redis-клиент — вызовы из API, а не серверную статистику Redis. При отключённом кеше серии отсутствуют. Для rate нужны как минимум два наблюдения счётчика; новые серии появляются после первого события."
       }
     },
     {
@@ -346,6 +346,312 @@
       }
     },
     {
+      "id": 24,
+      "type": "row",
+      "title": "Кеш и Redis-клиент",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "Обращения к кешу/с",
+      "description": "Результаты логической проверки кеша для product и stats: hit — данные прошли декодирование и проверки, включая отрицательный маркер товара; miss — ключ отсутствует; error — ошибка Redis или некорректные данные. Ошибка кеша не обязательно приводит к ошибке HTTP.",
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (cache, result) (rate(cache_requests_total{job=\"api\"}[$__rate_interval]))",
+          "legendFormat": "{{cache}} / {{result}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "Доля попаданий в кеш",
+      "description": "Доля hit (включая отрицательные маркеры товара) среди всех проверок кеша, включая miss и error, отдельно для product и stats. При обращениях без попаданий — 0%; без обращений или при отключённом кеше — нет данных.",
+      "gridPos": {
+        "x": 12,
+        "y": 34,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum by (cache) (rate(cache_requests_total{job=\"api\",result=\"hit\"}[$__rate_interval])) or on (cache) (0 * sum by (cache) (rate(cache_requests_total{job=\"api\"}[$__rate_interval])))) / (sum by (cache) (rate(cache_requests_total{job=\"api\"}[$__rate_interval])) > 0)",
+          "legendFormat": "{{cache}} hit ratio",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 27,
+      "type": "timeseries",
+      "title": "Заполнения кеша/с",
+      "description": "Попытки заполнения кеша по виду данных и результату ok/error: товары, отрицательные маркеры и статистика после чтения источника, включая ошибки сериализации. После ошибки самой Redis-операции чтения заполнение пропускается.",
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (cache, result) (rate(cache_fills_total{job=\"api\"}[$__rate_interval]))",
+          "legendFormat": "{{cache}} / {{result}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 28,
+      "type": "timeseries",
+      "title": "Инвалидации кеша/с",
+      "description": "Попытки инвалидации после успешных Create, Update и Delete в PostgreSQL. Одна Redis-команда удаления даёт по одному событию для product и stats независимо от числа удалённых ключей. Истечение TTL не учитывается.",
+      "gridPos": {
+        "x": 12,
+        "y": 42,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (cache, result) (rate(cache_invalidation_total{job=\"api\"}[$__rate_interval]))",
+          "legendFormat": "{{cache}} / {{result}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 29,
+      "type": "timeseries",
+      "title": "Операции Redis-клиента/с",
+      "description": "Завершённые вызовы Redis-адаптера из API по операции get/set/delete и результату ok/miss/error. Это клиентская инструментация; miss применим к get. Внутренние повторы и служебные команды клиента отдельно не учитываются.",
+      "gridPos": {
+        "x": 0,
+        "y": 50,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (operation, result) (rate(redis_client_operations_total{job=\"api\"}[$__rate_interval]))",
+          "legendFormat": "{{operation}} / {{result}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 30,
+      "type": "timeseries",
+      "title": "Задержка Redis-клиента p50/p95/p99",
+      "description": "Оценка по бакетам отдельно для get/set/delete. Включает ожидание соединения, сеть, ответ или ошибку; JSON и чтение PostgreSQL не входят. Успешные и неуспешные вызовы входят в одну гистограмму. Без вызовов — нет данных.",
+      "gridPos": {
+        "x": 12,
+        "y": 50,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.50, sum by (le, operation) (rate(redis_client_operation_duration_seconds_bucket{job=\"api\"}[$__rate_interval]))) and on (operation) (sum by (operation) (rate(redis_client_operation_duration_seconds_count{job=\"api\"}[$__rate_interval])) > 0)",
+          "legendFormat": "{{operation}} p50",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, operation) (rate(redis_client_operation_duration_seconds_bucket{job=\"api\"}[$__rate_interval]))) and on (operation) (sum by (operation) (rate(redis_client_operation_duration_seconds_count{job=\"api\"}[$__rate_interval])) > 0)",
+          "legendFormat": "{{operation}} p95",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.99, sum by (le, operation) (rate(redis_client_operation_duration_seconds_bucket{job=\"api\"}[$__rate_interval]))) and on (operation) (sum by (operation) (rate(redis_client_operation_duration_seconds_count{job=\"api\"}[$__rate_interval])) > 0)",
+          "legendFormat": "{{operation}} p99",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
       "id": 11,
       "type": "row",
       "title": "PostgreSQL",
@@ -353,7 +659,7 @@
       "panels": [],
       "gridPos": {
         "x": 0,
-        "y": 33,
+        "y": 58,
         "w": 24,
         "h": 1
       }
@@ -368,7 +674,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 34,
+        "y": 59,
         "w": 24,
         "h": 3
       }
@@ -380,7 +686,7 @@
       "description": "Инструментированные SQL-вызовы PostgreSQL-репозитория по operation и result. BEGIN, COMMIT, ROLLBACK и внутренние обмены драйвера не учитываются.",
       "gridPos": {
         "x": 0,
-        "y": 37,
+        "y": 62,
         "w": 12,
         "h": 8
       },
@@ -425,7 +731,7 @@
       "description": "Оценка по бакетам postgres_query_duration_seconds_bucket для каждой operation.",
       "gridPos": {
         "x": 12,
-        "y": 37,
+        "y": 62,
         "w": 12,
         "h": 8
       },
@@ -484,7 +790,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 45,
+        "y": 70,
         "w": 24,
         "h": 3
       }
@@ -496,7 +802,7 @@
       "description": "in_use — занятые соединения пула; open — все открытые, idle — свободные. Метрики относятся к пулу сервиса.",
       "gridPos": {
         "x": 0,
-        "y": 48,
+        "y": 73,
         "w": 12,
         "h": 8
       },
@@ -541,7 +847,7 @@
       "description": "postgres_pool_wait_count — накопленное число ожиданий свободного соединения с запуска API; экспортируется как GaugeFunc поверх sql.DBStats.WaitCount.",
       "gridPos": {
         "x": 12,
-        "y": 48,
+        "y": 73,
         "w": 12,
         "h": 8
       },
@@ -589,7 +895,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 56,
+        "y": 81,
         "w": 24,
         "h": 3
       }
@@ -601,7 +907,7 @@
       "description": "Текущий снимок wait_event_type=Lock. Ноль дополняется только из успешно собранной статистики сессий этой БД. Короткие ожидания между опросами могут пропускаться.",
       "gridPos": {
         "x": 0,
-        "y": 59,
+        "y": 84,
         "w": 12,
         "h": 8
       },
@@ -650,7 +956,7 @@
       "description": "Штатный pg_locks_count: текущие записи pg_locks по БД и mode, без разделения granted. Не включает записи с database IS NULL, в том числе блокировки ID транзакций. Это не число захватов строк за прогон.",
       "gridPos": {
         "x": 12,
-        "y": 59,
+        "y": 84,
         "w": 12,
         "h": 8
       },
@@ -699,7 +1005,7 @@
       "description": "Число active и idle in transaction сессий для диагностики. Это не количество долгих транзакций: возраст показывается отдельно. Подключения мониторинга исключены.",
       "gridPos": {
         "x": 0,
-        "y": 67,
+        "y": 92,
         "w": 12,
         "h": 8
       },
@@ -748,7 +1054,7 @@
       "description": "Максимальный возраст от xact_start, отдельно по state. Это возраст транзакции, а не время ожидания блокировки. Подключения мониторинга исключены.",
       "gridPos": {
         "x": 12,
-        "y": 67,
+        "y": 92,
         "w": 12,
         "h": 8
       },
@@ -797,7 +1103,7 @@
       "description": "Оценка прироста pg_stat_database.deadlocks за $__rate_interval. Конфликты версий HTTP 409 учитываются отдельно.",
       "gridPos": {
         "x": 0,
-        "y": 75,
+        "y": 100,
         "w": 24,
         "h": 8
       },
@@ -849,7 +1155,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 83,
+        "y": 108,
         "w": 24,
         "h": 3
       }
@@ -861,7 +1167,7 @@
       "description": "up — доступность HTTP exporter; pg_up — подключение к БД; pg_scrape_collector_success — статус каждого штатного коллектора. Успешный HTTP не гарантирует успешный сбор БД. Права роли задаются setup.sql: collector_success не проверяет полноту доступа к чужим сессиям.",
       "gridPos": {
         "x": 0,
-        "y": 86,
+        "y": 111,
         "w": 24,
         "h": 7
       },

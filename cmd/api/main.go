@@ -8,12 +8,15 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/jmoiron/sqlx"
 
 	"github.com/forest-shadow/hm-cached-products/internal/adapters/httpapi"
 	"github.com/forest-shadow/hm-cached-products/internal/adapters/postgres"
 	productsrepo "github.com/forest-shadow/hm-cached-products/internal/adapters/postgres/products"
+	"github.com/forest-shadow/hm-cached-products/internal/adapters/redis"
+	cachedproducts "github.com/forest-shadow/hm-cached-products/internal/adapters/redis/products"
 	"github.com/forest-shadow/hm-cached-products/internal/application"
 	"github.com/forest-shadow/hm-cached-products/internal/config"
 	"github.com/forest-shadow/hm-cached-products/internal/logger"
@@ -63,7 +66,18 @@ func run(cfg config.Config, log *logger.Logger) error {
 	}
 	defer db.Close()
 
-	server, err := newHttpServer(cfg.HttpServer, productsRepo, productsRepo, metrics, log)
+	var productRepository application.ProductRepository = productsRepo
+	var statsReader application.StatsReader = productsRepo
+	if cfg.Redis.Addr != "" {
+		redisClient, cachedProducts, err := newCachedProducts(cfg.Redis, cfg.Postgres.OperationTimeout, productsRepo, productsRepo, metrics)
+		if err != nil {
+			return fmt.Errorf("%s: new cached products: %w", op, err)
+		}
+		defer redisClient.Close()
+		productRepository, statsReader = cachedProducts, cachedProducts
+	}
+
+	server, err := newHttpServer(cfg.HttpServer, productRepository, statsReader, metrics, log)
 	if err != nil {
 		return fmt.Errorf("%s: create HTTP handler: %w", op, err)
 	}
@@ -71,7 +85,8 @@ func run(cfg config.Config, log *logger.Logger) error {
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- server.ListenAndServe() }()
 	log.Info("starting HTTP server", "addr", cfg.HttpServer.Addr,
-		"product_update_strategy", cfg.Postgres.ProductUpdateStrategy)
+		"product_update_strategy", cfg.Postgres.ProductUpdateStrategy,
+		"redis_cache_enabled", cfg.Redis.Addr != "")
 
 	select {
 	case <-signalCtx.Done():
@@ -105,6 +120,31 @@ func newPostgresStorage(ctx context.Context, cfg config.PostgresConfig, metrics 
 	repository := productsrepo.New(db, cfg.OperationTimeout, cfg.ProductUpdateStrategy, metrics.ObservePostgresQuery)
 	metrics.RegisterDBPoolMetrics(db.Stats)
 	return db, repository, nil
+}
+
+// newCachedProducts transfers Redis client ownership to the caller only on success.
+func newCachedProducts(
+	cfg config.RedisCacheConfig,
+	loadTimeout time.Duration,
+	products application.ProductRepository,
+	stats application.StatsReader,
+	metrics *observability.Metrics,
+) (*redis.Client, *cachedproducts.CachedProducts, error) {
+	client, err := redis.NewClient(cfg.Addr, cfg.Timeout, metrics.ObserveRedisOperation)
+	if err != nil {
+		return nil, nil, fmt.Errorf("create Redis client: %w", err)
+	}
+	cachedProducts, err := cachedproducts.New(products, stats, client, cachedproducts.Config{
+		Namespace:   cfg.Namespace,
+		TTL:         cfg.TTL,
+		StatsTTL:    cfg.StatsTTL,
+		LoadTimeout: loadTimeout,
+	}, metrics.ObserveCacheEvent)
+	if err != nil {
+		_ = client.Close()
+		return nil, nil, fmt.Errorf("create cached products: %w", err)
+	}
+	return client, cachedProducts, nil
 }
 
 func newHttpServer(

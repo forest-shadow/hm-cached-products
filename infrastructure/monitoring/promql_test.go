@@ -17,12 +17,22 @@ import (
 // TestDashboardPromQL checks query semantics against synthetic series without
 // starting PostgreSQL, the exporter, Grafana or a Prometheus server.
 func TestDashboardPromQL(t *testing.T) {
-	body, err := os.ReadFile("testdata/postgres-promql.test.json")
+	for _, fixture := range []string{"postgres-promql.test.json", "cache-promql.test.json"} {
+		t.Run(fixture, func(t *testing.T) {
+			testDashboardPromQL(t, fixture)
+		})
+	}
+}
+
+func testDashboardPromQL(t *testing.T, fixture string) {
+	t.Helper()
+	body, err := os.ReadFile(filepath.Join("testdata", fixture))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var suite struct {
 		EvaluationInterval string `json:"evaluation_interval"`
+		FuzzyCompare       bool   `json:"fuzzy_compare,omitempty"`
 		Tests              []struct {
 			Name        string `json:"name"`
 			Interval    string `json:"interval"`
@@ -76,7 +86,7 @@ func TestDashboardPromQL(t *testing.T) {
 	if err := os.Chmod(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	file := filepath.Join(dir, "postgres-promql.test.json")
+	file := filepath.Join(dir, "dashboard-promql.test.json")
 	if err := os.WriteFile(file, body, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +116,7 @@ func TestDashboardPromQL(t *testing.T) {
 		}
 		output, err = dockerCommand(ctx, root, "run", "--rm", "--network", "none",
 			"--mount", "type=bind,source="+dir+",target=/tests,readonly",
-			"--entrypoint", "/bin/promtool", image, "test", "rules", "/tests/postgres-promql.test.json")
+			"--entrypoint", "/bin/promtool", image, "test", "rules", "/tests/dashboard-promql.test.json")
 	}
 	if err != nil {
 		t.Fatalf("promtool test rules: %v\n%s", err, output)

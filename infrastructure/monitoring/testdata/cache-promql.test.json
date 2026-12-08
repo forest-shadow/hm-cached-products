@@ -1,0 +1,481 @@
+{
+  "evaluation_interval": "15s",
+  "tests": [
+    {
+      "name": "lookup rates aggregate instances, preserve cache and result, and filter job",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "cache_requests_total{cache=\"product\",instance=\"api1\",job=\"api\",result=\"hit\"}",
+          "values": "0+15x4"
+        },
+        {
+          "series": "cache_requests_total{cache=\"product\",instance=\"api2\",job=\"api\",result=\"hit\"}",
+          "values": "0+30x4"
+        },
+        {
+          "series": "cache_requests_total{cache=\"product\",instance=\"api1\",job=\"api\",result=\"miss\"}",
+          "values": "0+15x4"
+        },
+        {
+          "series": "cache_requests_total{cache=\"product\",instance=\"api1\",job=\"api\",result=\"error\"}",
+          "values": "0+30x4"
+        },
+        {
+          "series": "cache_requests_total{cache=\"stats\",instance=\"api1\",job=\"api\",result=\"hit\"}",
+          "values": "0+15x4"
+        },
+        {
+          "series": "cache_requests_total{cache=\"stats\",instance=\"api1\",job=\"api\",result=\"miss\"}",
+          "values": "0+45x4"
+        },
+        {
+          "series": "cache_requests_total{cache=\"product\",instance=\"api1\",job=\"other\",result=\"hit\"}",
+          "values": "0+1485x4"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "panel:25:A",
+          "eval_time": "1m",
+          "exp_samples": [
+            {
+              "labels": "{cache=\"product\",result=\"hit\"}",
+              "value": 3
+            },
+            {
+              "labels": "{cache=\"product\",result=\"miss\"}",
+              "value": 1
+            },
+            {
+              "labels": "{cache=\"product\",result=\"error\"}",
+              "value": 2
+            },
+            {
+              "labels": "{cache=\"stats\",result=\"hit\"}",
+              "value": 1
+            },
+            {
+              "labels": "{cache=\"stats\",result=\"miss\"}",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "expr": "panel:26:A",
+          "eval_time": "1m",
+          "exp_samples": [
+            {
+              "labels": "{cache=\"product\"}",
+              "value": 0.5
+            },
+            {
+              "labels": "{cache=\"stats\"}",
+              "value": 0.25
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "first misses or errors without any hit series yield zero hit ratio",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "cache_requests_total{cache=\"product\",instance=\"api1\",job=\"api\",result=\"miss\"}",
+          "values": "0+15x4"
+        },
+        {
+          "series": "cache_requests_total{cache=\"stats\",instance=\"api1\",job=\"api\",result=\"error\"}",
+          "values": "0+15x4"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "panel:26:A",
+          "eval_time": "1m",
+          "exp_samples": [
+            {
+              "labels": "{cache=\"product\"}",
+              "value": 0
+            },
+            {
+              "labels": "{cache=\"stats\"}",
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "idle cache does not yield a misleading hit ratio",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "cache_requests_total{cache=\"product\",job=\"api\",result=\"hit\"}",
+          "values": "10x4"
+        },
+        {
+          "series": "cache_requests_total{cache=\"product\",job=\"api\",result=\"miss\"}",
+          "values": "10x4"
+        },
+        {
+          "series": "cache_requests_total{cache=\"stats\",job=\"api\",result=\"miss\"}",
+          "values": "10x4"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "panel:26:A",
+          "eval_time": "1m",
+          "exp_samples": []
+        }
+      ]
+    },
+    {
+      "name": "disabled cache has no data in any cache or client panel",
+      "interval": "15s",
+      "input_series": [],
+      "promql_expr_test": [
+        {
+          "expr": "panel:25:A",
+          "eval_time": "1m",
+          "exp_samples": []
+        },
+        {
+          "expr": "panel:26:A",
+          "eval_time": "1m",
+          "exp_samples": []
+        },
+        {
+          "expr": "panel:27:A",
+          "eval_time": "1m",
+          "exp_samples": []
+        },
+        {
+          "expr": "panel:28:A",
+          "eval_time": "1m",
+          "exp_samples": []
+        },
+        {
+          "expr": "panel:29:A",
+          "eval_time": "1m",
+          "exp_samples": []
+        },
+        {
+          "expr": "panel:30:A",
+          "eval_time": "1m",
+          "exp_samples": []
+        },
+        {
+          "expr": "panel:30:B",
+          "eval_time": "1m",
+          "exp_samples": []
+        },
+        {
+          "expr": "panel:30:C",
+          "eval_time": "1m",
+          "exp_samples": []
+        }
+      ]
+    },
+    {
+      "name": "counter reset is handled before cache aggregation",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "cache_requests_total{cache=\"product\",instance=\"api1\",job=\"api\",result=\"miss\"}",
+          "values": "0 15 0 15 45"
+        },
+        {
+          "series": "cache_requests_total{cache=\"product\",instance=\"api2\",job=\"api\",result=\"miss\"}",
+          "values": "0+30x4"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "panel:25:A",
+          "eval_time": "1m",
+          "exp_samples": [
+            {
+              "labels": "{cache=\"product\",result=\"miss\"}",
+              "value": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fills and invalidations count attempts separately for each cached representation",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "cache_fills_total{cache=\"product\",instance=\"api1\",job=\"api\",result=\"ok\"}",
+          "values": "0+30x4"
+        },
+        {
+          "series": "cache_fills_total{cache=\"stats\",instance=\"api1\",job=\"api\",result=\"error\"}",
+          "values": "0+15x4"
+        },
+        {
+          "series": "cache_fills_total{cache=\"product\",instance=\"api1\",job=\"other\",result=\"ok\"}",
+          "values": "0+1485x4"
+        },
+        {
+          "series": "cache_invalidation_total{cache=\"product\",instance=\"api1\",job=\"api\",result=\"ok\"}",
+          "values": "0+15x4"
+        },
+        {
+          "series": "cache_invalidation_total{cache=\"stats\",instance=\"api1\",job=\"api\",result=\"ok\"}",
+          "values": "0+15x4"
+        },
+        {
+          "series": "cache_invalidation_total{cache=\"product\",instance=\"api1\",job=\"api\",result=\"error\"}",
+          "values": "0+30x4"
+        },
+        {
+          "series": "cache_invalidation_total{cache=\"stats\",instance=\"api1\",job=\"api\",result=\"error\"}",
+          "values": "0+30x4"
+        },
+        {
+          "series": "cache_invalidation_total{cache=\"product\",instance=\"api1\",job=\"other\",result=\"ok\"}",
+          "values": "0+1485x4"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "panel:27:A",
+          "eval_time": "1m",
+          "exp_samples": [
+            {
+              "labels": "{cache=\"product\",result=\"ok\"}",
+              "value": 2
+            },
+            {
+              "labels": "{cache=\"stats\",result=\"error\"}",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "expr": "panel:28:A",
+          "eval_time": "1m",
+          "exp_samples": [
+            {
+              "labels": "{cache=\"product\",result=\"ok\"}",
+              "value": 1
+            },
+            {
+              "labels": "{cache=\"stats\",result=\"ok\"}",
+              "value": 1
+            },
+            {
+              "labels": "{cache=\"product\",result=\"error\"}",
+              "value": 2
+            },
+            {
+              "labels": "{cache=\"stats\",result=\"error\"}",
+              "value": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Redis client rates preserve operation and result and aggregate instances",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "redis_client_operations_total{instance=\"api1\",job=\"api\",operation=\"get\",result=\"ok\"}",
+          "values": "0+15x4"
+        },
+        {
+          "series": "redis_client_operations_total{instance=\"api2\",job=\"api\",operation=\"get\",result=\"ok\"}",
+          "values": "0+30x4"
+        },
+        {
+          "series": "redis_client_operations_total{instance=\"api1\",job=\"api\",operation=\"get\",result=\"miss\"}",
+          "values": "0+30x4"
+        },
+        {
+          "series": "redis_client_operations_total{instance=\"api1\",job=\"api\",operation=\"get\",result=\"error\"}",
+          "values": "0+15x4"
+        },
+        {
+          "series": "redis_client_operations_total{instance=\"api1\",job=\"api\",operation=\"set\",result=\"ok\"}",
+          "values": "0+30x4"
+        },
+        {
+          "series": "redis_client_operations_total{instance=\"api1\",job=\"api\",operation=\"delete\",result=\"error\"}",
+          "values": "0+15x4"
+        },
+        {
+          "series": "redis_client_operations_total{instance=\"api1\",job=\"other\",operation=\"get\",result=\"ok\"}",
+          "values": "0+1485x4"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "panel:29:A",
+          "eval_time": "1m",
+          "exp_samples": [
+            {
+              "labels": "{operation=\"get\",result=\"ok\"}",
+              "value": 3
+            },
+            {
+              "labels": "{operation=\"get\",result=\"miss\"}",
+              "value": 2
+            },
+            {
+              "labels": "{operation=\"get\",result=\"error\"}",
+              "value": 1
+            },
+            {
+              "labels": "{operation=\"set\",result=\"ok\"}",
+              "value": 2
+            },
+            {
+              "labels": "{operation=\"delete\",result=\"error\"}",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Redis percentiles aggregate buckets across instances and preserve operation",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "redis_client_operation_duration_seconds_bucket{instance=\"api1\",job=\"api\",le=\"1\",operation=\"get\"}",
+          "values": "0+15x4"
+        },
+        {
+          "series": "redis_client_operation_duration_seconds_bucket{instance=\"api1\",job=\"api\",le=\"+Inf\",operation=\"get\"}",
+          "values": "0+15x4"
+        },
+        {
+          "series": "redis_client_operation_duration_seconds_count{instance=\"api1\",job=\"api\",operation=\"get\"}",
+          "values": "0+15x4"
+        },
+        {
+          "series": "redis_client_operation_duration_seconds_bucket{instance=\"api2\",job=\"api\",le=\"1\",operation=\"get\"}",
+          "values": "0+30x4"
+        },
+        {
+          "series": "redis_client_operation_duration_seconds_bucket{instance=\"api2\",job=\"api\",le=\"+Inf\",operation=\"get\"}",
+          "values": "0+30x4"
+        },
+        {
+          "series": "redis_client_operation_duration_seconds_count{instance=\"api2\",job=\"api\",operation=\"get\"}",
+          "values": "0+30x4"
+        },
+        {
+          "series": "redis_client_operation_duration_seconds_bucket{instance=\"api1\",job=\"api\",le=\"0.1\",operation=\"set\"}",
+          "values": "0+30x4"
+        },
+        {
+          "series": "redis_client_operation_duration_seconds_bucket{instance=\"api1\",job=\"api\",le=\"+Inf\",operation=\"set\"}",
+          "values": "0+30x4"
+        },
+        {
+          "series": "redis_client_operation_duration_seconds_count{instance=\"api1\",job=\"api\",operation=\"set\"}",
+          "values": "0+30x4"
+        },
+        {
+          "series": "redis_client_operation_duration_seconds_bucket{instance=\"other\",job=\"other\",le=\"0.01\",operation=\"get\"}",
+          "values": "0+1485x4"
+        },
+        {
+          "series": "redis_client_operation_duration_seconds_bucket{instance=\"other\",job=\"other\",le=\"+Inf\",operation=\"get\"}",
+          "values": "0+1485x4"
+        },
+        {
+          "series": "redis_client_operation_duration_seconds_count{instance=\"other\",job=\"other\",operation=\"get\"}",
+          "values": "0+1485x4"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "panel:30:A",
+          "eval_time": "1m",
+          "exp_samples": [
+            {
+              "labels": "{operation=\"get\"}",
+              "value": 0.5
+            },
+            {
+              "labels": "{operation=\"set\"}",
+              "value": 0.05
+            }
+          ]
+        },
+        {
+          "expr": "panel:30:B",
+          "eval_time": "1m",
+          "exp_samples": [
+            {
+              "labels": "{operation=\"get\"}",
+              "value": 0.95
+            },
+            {
+              "labels": "{operation=\"set\"}",
+              "value": 0.095
+            }
+          ]
+        },
+        {
+          "expr": "panel:30:C",
+          "eval_time": "1m",
+          "exp_samples": [
+            {
+              "labels": "{operation=\"get\"}",
+              "value": 0.99
+            },
+            {
+              "labels": "{operation=\"set\"}",
+              "value": 0.099
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "idle Redis histogram does not produce percentiles",
+      "interval": "15s",
+      "input_series": [
+        {
+          "series": "redis_client_operation_duration_seconds_bucket{job=\"api\",le=\"1\",operation=\"get\"}",
+          "values": "10x4"
+        },
+        {
+          "series": "redis_client_operation_duration_seconds_bucket{job=\"api\",le=\"+Inf\",operation=\"get\"}",
+          "values": "10x4"
+        },
+        {
+          "series": "redis_client_operation_duration_seconds_count{job=\"api\",operation=\"get\"}",
+          "values": "10x4"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "panel:30:A",
+          "eval_time": "1m",
+          "exp_samples": []
+        },
+        {
+          "expr": "panel:30:B",
+          "eval_time": "1m",
+          "exp_samples": []
+        },
+        {
+          "expr": "panel:30:C",
+          "eval_time": "1m",
+          "exp_samples": []
+        }
+      ]
+    }
+  ],
+  "fuzzy_compare": true
+}

@@ -19,6 +19,11 @@ func setDefaults(v *viper.Viper, appEnv AppEnv) {
 		"logger.level":                     string(LogLevelDebug),
 		"logger.format":                    string(DefaultLogFormat(appEnv)),
 		"postgres.product_update_strategy": string(ProductUpdateVersioned),
+		"redis.addr":                       "",
+		"redis.namespace":                  "products",
+		"redis.ttl":                        5 * time.Minute,
+		"redis.stats_ttl":                  30 * time.Second,
+		"redis.timeout":                    100 * time.Millisecond,
 	} {
 		v.SetDefault(key, value)
 	}

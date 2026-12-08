@@ -18,7 +18,7 @@ tasks:
   dev:infra.up:
     desc: start local dev environment
     cmds:
-      - docker compose up -d --wait postgres
+      - docker compose up -d --wait postgres redis
       - docker compose run --rm --build migrate
 
   dev:infra.down:
@@ -67,9 +67,9 @@ tasks:
       - bash infrastructure/load-testing/k6/experiments/update-comparison.sh
 
   test:integration:
-    desc: run PostgreSQL repository integration tests (requires Docker)
+    desc: run PostgreSQL repository and Redis cache integration tests (requires Docker)
     cmds:
-      - go test -tags=integration -count=1 -timeout=5m ./internal/adapters/postgres/...
+      - go test -tags=integration -count=1 -timeout=5m ./internal/adapters/postgres/... ./internal/adapters/redis/...
 
   test:monitoring:
     desc: run monitoring integration and PromQL tests (requires Docker Compose)

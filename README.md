@@ -31,18 +31,22 @@ go tool task dev:start
 go test ./...
 ```
 
-Интеграционные тесты репозитория требуют доступного Docker и запускаются отдельно:
+Интеграционные тесты PostgreSQL-репозитория и Redis-кэша по умолчанию используют Docker и запускаются отдельно:
 
 ```sh
 go tool task test:integration
 # Либо напрямую:
-go test -tags=integration -count=1 -timeout=5m ./internal/adapters/postgres/...
+go test -tags=integration -count=1 -timeout=5m ./internal/adapters/postgres/... ./internal/adapters/redis/...
 ```
 
 Testcontainers поднимает один временный PostgreSQL 19 для набора проверок, применяет Goose-миграции и удаляет контейнер после завершения.
 Перед каждым сценарием таблицы очищаются, включая seed-данные; проверки статистики используют фиксированные даты.
 Проверяются CRUD, версии и обновления без изменений, откат при ошибке SQL, конкурентные обновления, статистика и таймауты при блокировке таблицы и исчерпании пула.
 Dev- и benchmark-базы для этих тестов не используются. Тесты завершаются ошибкой, если Docker недоступен.
+
+Redis-тесты также можно запустить без Docker: `REDIS_TEST_SERVER=/path/to/redis-server go test -race -tags=integration -count=1 ./internal/adapters/redis/...`. Нужен бинарный файл Redis 8.12.1; тест сам запускает и останавливает отдельный сервер на локальном порту с временными данными. Существующие экземпляры Redis не используются.
+
+Для `CachedProducts` поднимается отдельный временный Redis той же версии, что в `compose.yaml`; источник данных заменён подставным репозиторием со счётчиками чтений. Проверяются промахи и попадания, JSON, TTL товара и статистики, синхронная инвалидация всех связанных ключей после успешной записи, сохранение кеша при ошибке записи, отрицательное кеширование отсутствующих товаров и чтение из источника при недоступном Redis.
 
 Проверки мониторинга требуют Docker Compose и запускаются отдельно:
 
@@ -94,6 +98,33 @@ http_server:
 
 При `SIGINT` или `SIGTERM` сервер прекращает принимать новые соединения и ждёт завершения активных запросов в пределах `http_server.shutdown_timeout` (по умолчанию 10 секунд). Air отправляет `SIGINT` и даёт процессу до 15 секунд на завершение; при увеличении `shutdown_timeout` нужно согласовать с ним `kill_delay` в `.air.toml`.
 
+### Redis
+
+Пустой `redis.addr` отключает кэш: приложение использует PostgreSQL-репозиторий напрямую. При непустом адресе `CachedProducts` оборачивает чтение товара и статистики, а после успешной записи удаляет связанные ключи Redis. Недоступность Redis при запросе допускает чтение из PostgreSQL с собственным предельным сроком.
+
+| YAML | Переменная окружения | По умолчанию |
+| --- | --- | --- |
+| `redis.addr` | `APP_REDIS_ADDR` | пустая строка |
+| `redis.namespace` | `APP_REDIS_NAMESPACE` | `products` |
+| `redis.ttl` | `APP_REDIS_TTL` | `5m` |
+| `redis.stats_ttl` | `APP_REDIS_STATS_TTL` | `30s` |
+| `redis.timeout` | `APP_REDIS_TIMEOUT` | `100ms` |
+
+Непустые значения окружения переопределяют YAML; отсутствие секции `redis` не мешает задать все пять настроек через окружение. TTL товара, TTL статистики и таймаут должны быть положительными. Таймаут ограничивает каждую операцию Redis, включая инвалидацию. TTL карточки получает случайный разброс ±10%; подтверждённое отсутствие товара кешируется отдельно на случайные 15–30 секунд. Статистика хранится в Redis в течение `stats_ttl` (по умолчанию 30 секунд). При промахе запрос синхронно читает PostgreSQL с предельным сроком `postgres.operation_timeout`.
+
+`task dev:infra.up` поднимает PostgreSQL и Redis. Для API на хосте Redis доступен по адресу `localhost:56379`:
+
+```sh
+APP_ENV=local APP_REDIS_ADDR=localhost:56379 go run ./cmd/api
+```
+
+Compose передаёт все пять переменных в API. Кэш по умолчанию выключен; включение для контейнерного API:
+
+```sh
+docker compose up -d --wait redis
+APP_REDIS_ADDR=redis:6379 docker compose up --build -d api
+```
+
 # Требования проекта
 
 ## Функциональные требования
@@ -132,17 +163,19 @@ CREATE TABLE product_views (
 
 ## Правила кэширования (Caching Rules)
 
+Это итоговые требования к системе кеширования. Порядок их внедрения и состав работ каждого этапа определены отдельно в разделе «Этапы реализации проекта».
+
 Карточка товара:
 - ключ: `product:v2:{id}`;
 - TTL: 5 минут со случайным разбросом;
 - стратегия: Cache-Aside;
 - инвалидация: удаление после успешного изменения;
 - при ошибке Redis: ограниченное обращение к PostgreSQL;
-- для отсутствующего товара: отрицательное значение на 15–30 секунд.
+- для отсутствующего товара: отрицательное значение на 15-30 секунд.
 
 Статистика:
 - ключ: `product-stats:v1:{id}:{window}`;
-- TTL: 30–60 секунд;
+- TTL: 30-60 секунд;
 - объединение одновременных загрузок;
 - допустим возврат немного устаревшего значения при медленном источнике.
 
@@ -236,19 +269,22 @@ CREATE TABLE product_views (
 
 ## Метрики проекта (Project Metrics)
 
-Набор метрик описан в [baseline-metrics.md](<docs/observability/baseline-metrics.md>),
-порядок нагрузочных экспериментов — в [baseline-and-cache-load-testing.md](<docs/load-testing/baseline-and-cache-load-testing.md>).
+Контракты метрик: [API и PostgreSQL](docs/observability/baseline-metrics.md), [кеш и Redis-клиент](docs/observability/cache-metrics.md).
+Порядок нагрузочных экспериментов — в [baseline-and-cache-load-testing.md](<docs/load-testing/baseline-and-cache-load-testing.md>).
 
-Минимальный набор:
+На этапе 2 API публикует:
+
 - `cache_requests_total{cache,result}`;
-- `cache_operation_seconds{cache,operation}`;
-- `cache_source_loads_total{cache,result}`;
+- `cache_fills_total{cache,result}`;
 - `cache_invalidation_total{cache,result}`;
-- `cache_invalidation_lag_seconds`;
-- `cache_fallback_total{cache,result}`;
+- `redis_client_operations_total{operation,result}`;
+- `redis_client_operation_duration_seconds{operation}`;
 - число запросов к PostgreSQL;
 - длительность запросов к PostgreSQL;
 - p95 и p99 HTTP-запросов;
 - занятые соединения;
-- память и GC процесса Go;
-- `used_memory`, `evicted_keys` и задержка команд Redis.
+- память и GC процесса Go.
+
+В cache-метриках `cache` принимает значения `product` и `stats`. Redis-метрики описывают вызовы клиента, а cache-метрики — результат проверки, заполнения и инвалидации данных. Чтения источника видны в SQL-метриках. Контракт и примеры PromQL приведены в [описании метрик](docs/observability/cache-metrics.md).
+
+Задержка событийной инвалидации, отдельные показатели загрузок источника и причин fallback, а также серверные `used_memory` и `evicted_keys` добавляются по мере развития механизмов и мониторинга Redis.

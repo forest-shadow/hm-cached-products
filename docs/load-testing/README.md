@@ -23,5 +23,5 @@
 
 - [Сценарии и команды k6](../../infrastructure/load-testing/k6/README.md) — реализация нагрузки и запуск отдельных сценариев.
 - [Обёртки экспериментов](../../infrastructure/load-testing/k6/experiments/README.md) — подготовка стенда, запуск фаз и сохранение результатов.
-- [Метрики API и PostgreSQL](../observability/baseline-metrics.md) — контракт серверных показателей.
+- [Метрики API и PostgreSQL](../observability/baseline-metrics.md), [метрики кеша и Redis-клиента](../observability/cache-metrics.md) — контракты серверных показателей.
 - [Правила артефактов](../../artifacts/README.md) — каталоги прогонов и состав сохраняемых данных.

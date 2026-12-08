@@ -6,6 +6,8 @@ jq --version >/dev/null
 
 # Both runs use the dedicated benchmark database and identical workload settings.
 export APP_POSTGRES_DSN='postgres://postgres:postgres@postgres:5432/products_benchmark?sslmode=disable&connect_timeout=5'
+# Baseline must bypass Redis even when caching is enabled in the parent environment.
+export APP_REDIS_ADDR=''
 export BASE_URL=http://api:8080
 export RATE=${RATE:-200}
 export PRE_ALLOCATED_VUS=${PRE_ALLOCATED_VUS:-100}

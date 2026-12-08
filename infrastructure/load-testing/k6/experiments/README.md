@@ -10,6 +10,8 @@
 
 Команды выполняются из корня репозитория. Нужны Docker Compose, Bash, Python 3, curl, jq и GNU date. Конфигурации сервисов и мониторинга остаются в Compose и `infrastructure/monitoring/`. Прямой вызов `read/run.sh` или `update/run.sh` предполагает уже подготовленный API.
 
+Все три эксперимента явно задают `APP_REDIS_ADDR=''` перед подготовкой стенда: унаследованный адрес Redis не включает кеш в baseline. Для измерения режима с кешем используется отдельный эксперимент или прямой запуск сценария на соответствующим образом настроенном API.
+
 Новый режим кэширования может использовать существующую нагрузку чтения. Отдельный сценарий k6 добавляется, когда меняются действия клиента или проверки, например для stampede или инвалидации. Новый эксперимент сначала оформляется отдельным скриптом; каталог нужен, когда появляются связанные конфиги, подготовка данных или анализ результатов.
 
 ## Пилот baseline
@@ -110,6 +112,7 @@ bash infrastructure/load-testing/k6/shared/export-prometheus.sh \
 
 ```bash
 export APP_POSTGRES_DSN='postgres://postgres:postgres@postgres:5432/products_benchmark?sslmode=disable&connect_timeout=5'
+export APP_REDIS_ADDR=''
 docker compose run --rm benchmark-db
 docker compose run --rm --build migrate
 docker compose up --build -d api postgres-metrics prometheus grafana

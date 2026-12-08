@@ -10,6 +10,7 @@ type Config struct {
 	Logger     LoggerConfig     `mapstructure:"logger"`
 	HttpServer HttpServerConfig `mapstructure:"http_server"`
 	Postgres   PostgresConfig   `mapstructure:"postgres"`
+	Redis      RedisCacheConfig `mapstructure:"redis"`
 }
 
 func (c Config) Validate() error {
@@ -24,6 +25,9 @@ func (c Config) Validate() error {
 	}
 	if err := c.Postgres.Validate(); err != nil {
 		return fmt.Errorf("postgres: %w", err)
+	}
+	if err := c.Redis.Validate(); err != nil {
+		return fmt.Errorf("redis: %w", err)
 	}
 
 	return nil
