@@ -24,7 +24,7 @@ export GRACEFUL_STOP=10s
 export APP_POSTGRES_DSN='postgres://postgres:postgres@postgres:5432/products_benchmark?sslmode=disable&connect_timeout=5'
 export APP_POSTGRES_PRODUCT_UPDATE_STRATEGY=versioned_update
 export APP_REDIS_ADDR=redis:6379
-export APP_REDIS_TTL=5m
+export APP_REDIS_TTL=30s
 export APP_REDIS_STATS_TTL=30s
 export APP_REDIS_TIMEOUT=100ms
 
