@@ -62,15 +62,6 @@ tasks:
     cmds:
       - APP_REDIS_SINGLEFLIGHT_ENABLED=false bash infrastructure/load-testing/k6/experiments/cache-aside-load.sh
 
-  load:cache-aside:singleflight:
-    desc: measure Cache-Aside with singleflight at 20 and 200 RPS with the saved baseline workload
-    silent: true
-    env:
-      OPEN_GRAFANA: '{{.OPEN_GRAFANA | default "true"}}'
-      REPEATS: '{{.REPEATS | default "1"}}'
-    cmds:
-      - APP_REDIS_SINGLEFLIGHT_ENABLED=true bash infrastructure/load-testing/k6/experiments/cache-aside-load.sh
-
   load:update:
     desc: prepare the benchmark stack, open Grafana, and run both update strategies once
     silent: true

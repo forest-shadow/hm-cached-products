@@ -7,7 +7,6 @@
 | Пилот baseline без кэша | [baseline-pilot.sh](baseline-pilot.sh) | [read](../read/README.md) | `go tool task load:pilot` |
 | Сессия baseline: 20 → 200 RPS | [baseline-load.sh](baseline-load.sh) | [read](../read/README.md) | `go tool task load:baseline` |
 | Cache-Aside без singleflight: 20 → 200 RPS | [cache-aside-load.sh](cache-aside-load.sh) | [read](../read/README.md) | `go tool task load:cache-aside` |
-| Cache-Aside с singleflight: 20 → 200 RPS | [cache-aside-load.sh](cache-aside-load.sh) | [read](../read/README.md) | `go tool task load:cache-aside:singleflight` |
 | Сравнение стратегий обновления | [update-comparison.sh](update-comparison.sh) | [update](../update/README.md) | `go tool task load:update` |
 
 Команды выполняются из корня репозитория. Нужны Docker Compose, Bash, Python 3, curl, jq и GNU date. Конфигурации сервисов и мониторинга остаются в Compose и `infrastructure/monitoring/`. Прямой вызов `read/run.sh` или `update/run.sh` предполагает уже подготовленный API.
@@ -85,12 +84,11 @@ REPEATS=4 PROFILE=mixed PRE_ALLOCATED_VUS_20=20 PRE_ALLOCATED_VUS_200=40 MEASURE
 
 ```bash
 go tool task load:cache-aside OPEN_GRAFANA=false
-go tool task load:cache-aside:singleflight OPEN_GRAFANA=false
 ```
 
-Задача `load:cache-aside` сохраняет прежний эксперимент без singleflight. Задача `load:cache-aside:singleflight` включает локальное объединение загрузок. Каждая задача явно задаёт свой режим, независимо от унаследованного `APP_REDIS_SINGLEFLIGHT_ENABLED`.
+Задача `load:cache-aside` сохраняет прежний эксперимент без singleflight. Скрипт явно отключает объединение, независимо от унаследованного `APP_REDIS_SINGLEFLIGHT_ENABLED`.
 
-Обе задачи используют [cache-aside-load.sh](cache-aside-load.sh), общий `read/run.sh` и **те же параметры нагрузки, что и [сохранённый baseline чтения](../../../../artifacts/baseline/load/20261206T125343Z_ae5f2f6/README.md)**:
+[cache-aside-load.sh](cache-aside-load.sh) использует общий `read/run.sh` и **те же параметры нагрузки, что и [сохранённый baseline чтения](../../../../artifacts/baseline/load/20261206T125343Z_ae5f2f6/README.md)**:
 
 | Параметр | Значение |
 | --- | --- |
@@ -101,24 +99,21 @@ go tool task load:cache-aside:singleflight OPEN_GRAFANA=false
 | Подготовка / измерение | `10s` / `2m` на каждом уровне |
 | Тайм-аут запроса / graceful stop | `5s` / `10s` |
 
-Эти значения скрипт задаёт явно: унаследованные `PROFILE`, `RATE`, `PRE_ALLOCATED_VUS`, длительности и тайм-ауты их не меняют. У обеих задач Task по умолчанию один повтор; для итоговой серии задаём `REPEATS=5`. Прямой вызов скрипта по умолчанию выполняет пять повторов без singleflight. Произвольные параметры нагрузки проверяем отдельно через `read/run.sh`.
+Эти значения скрипт задаёт явно: унаследованные `PROFILE`, `RATE`, `PRE_ALLOCATED_VUS`, длительности и тайм-ауты их не меняют. У задачи Task по умолчанию один повтор; для итоговой серии задаём `REPEATS=5`. Прямой вызов скрипта по умолчанию выполняет пять повторов без singleflight. Произвольные параметры нагрузки проверяем отдельно через `read/run.sh`.
 
 ```bash
 go tool task load:cache-aside REPEATS=1 OPEN_GRAFANA=false
-go tool task load:cache-aside:singleflight REPEATS=1 OPEN_GRAFANA=false
 # Тот же запуск без Task:
 REPEATS=1 OPEN_GRAFANA=false bash infrastructure/load-testing/k6/experiments/cache-aside-load.sh
-APP_REDIS_SINGLEFLIGHT_ENABLED=true REPEATS=1 OPEN_GRAFANA=false \
-  bash infrastructure/load-testing/k6/experiments/cache-aside-load.sh
 ```
 
 Скрипт один раз восстанавливает сид **только `products_benchmark`** через те же миграции, что и baseline: прежние benchmark-данные заменяются семью товарами и 68 просмотрами со свежими временными метками. Он сохраняет снимок данных с точными временными метками, запускает Redis и один раз собирает API. Между повторами и уровнями данные PostgreSQL не меняются. Относительные временные смещения сида совпадают с baseline; абсолютные даты нового сида отличаются, поэтому состав просмотров в окне `24h` проверяем при сравнении.
 
-Настройки кэша фиксированы: `redis:6379`, TTL товара `30s` с разбросом ±10% (27–33 секунды), TTL статистики `30s`, тайм-аут Redis `100ms`. Срок общей загрузки при включённом singleflight — `5s`. TTL товара сокращён для нагрузочного эксперимента, чтобы за две минуты измерения наблюдать несколько циклов истечения и повторного заполнения. Оба режима работают без L1 и worker.
+Настройки кэша фиксированы: `redis:6379`, TTL товара `30s` с разбросом ±10% (27–33 секунды), TTL статистики `30s`, тайм-аут Redis `100ms`. TTL товара сокращён для нагрузочного эксперимента, чтобы за две минуты измерения наблюдать несколько циклов истечения и повторного заполнения. Singleflight, L1 и worker выключены.
 
-Перед каждым повтором API запускается с новым namespace: `products_benchmark_<session-id>_<repeat>` без singleflight и `products_benchmark_singleflight_<session-id>_<repeat>` с ним. Поэтому первый уровень начинает подготовку с пустого кэша, а ключи других запусков не читаются и не удаляются. Между 20 и 200 RPS API и namespace сохраняются: второй уровень использует состояние после первого и проходит собственную подготовку. Это тот же порядок уровней и сохранение процесса API, что и у baseline. Между повторами API пересоздаётся; Redis и PostgreSQL продолжают работать. Старые benchmark-ключи удаляются по штатному TTL.
+Перед каждым повтором API запускается с новым namespace `products_benchmark_<session-id>_<repeat>`. Поэтому первый уровень начинает подготовку с пустого кэша, а ключи других запусков не читаются и не удаляются. Между 20 и 200 RPS API и namespace сохраняются: второй уровень использует состояние после первого и проходит собственную подготовку. Это тот же порядок уровней и сохранение процесса API, что и у baseline. Между повторами API пересоздаётся; Redis и PostgreSQL продолжают работать. Старые benchmark-ключи удаляются по штатному TTL.
 
-Артефакты каждого повтора сохраняются в отдельной сессии с прежним форматом имени `<UTC>_<commit>`. Без singleflight используется прежний путь:
+Артефакты каждого повтора сохраняются в отдельной сессии с форматом имени `<UTC>_<commit>`:
 
 ```text
 artifacts/cache-aside/load/<session-id>/
@@ -129,7 +124,7 @@ artifacts/cache-aside/load/<session-id>/
   200rps/
 ```
 
-С singleflight результаты имеют такую же структуру в `artifacts/cache-aside-singleflight/load/<session-id>/`. В README каждой сессии записываются выбранный режим singleflight, срок общей загрузки и namespace Redis.
+В README каждой сессии записывается namespace Redis.
 
 Общие параметры и ссылка на исходный baseline описаны в этом документе. `REPEATS=5` создаёт пять таких сессий без дополнительной вложенности. Для каждого повтора сохраняются namespace и образы сервисов; каждый уровень содержит собственные отчёты, логи обеих фаз и выгрузку Prometheus с метриками API, PostgreSQL, кэша и Redis-клиента. Один снимок подготовленных данных копируется в каждую сессию. При ошибке серия останавливается и сохраняет полученные артефакты. Существующий каталог не перезаписывается. API, Redis и мониторинг остаются работать после завершения.
 
