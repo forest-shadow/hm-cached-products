@@ -135,10 +135,11 @@ func newCachedProducts(
 		return nil, nil, fmt.Errorf("create Redis client: %w", err)
 	}
 	cachedProducts, err := cachedproducts.New(products, stats, client, cachedproducts.Config{
-		Namespace:   cfg.Namespace,
-		TTL:         cfg.TTL,
-		StatsTTL:    cfg.StatsTTL,
-		LoadTimeout: loadTimeout,
+		Namespace:    cfg.Namespace,
+		TTL:          cfg.TTL,
+		StatsTTL:     cfg.StatsTTL,
+		LoadTimeout:  loadTimeout,
+		Singleflight: cachedproducts.SingleflightConfig{Enabled: cfg.Singleflight.Enabled, LoadTimeout: cfg.Singleflight.LoadTimeout},
 	}, metrics.ObserveCacheEvent)
 	if err != nil {
 		_ = client.Close()

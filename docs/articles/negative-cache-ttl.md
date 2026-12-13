@@ -67,7 +67,7 @@ TTL ограничивает время использования записи 
 
 ## Как это реализовано в проекте
 
-Основная логика находится в [`CachedProducts.Get`](../../internal/adapters/redis/products/products_cache.go). PostgreSQL-репозиторий преобразует отсутствие строки в `application.ErrNotFound`, а HTTP-адаптер преобразует эту ошибку в `404`.
+Основная логика чтения находится в [`CachedProducts.Get`](../../internal/adapters/redis/products/products_read.go), а формат записи и правила TTL — в [`product_cache_entry.go`](../../internal/adapters/redis/products/product_cache_entry.go). PostgreSQL-репозиторий преобразует отсутствие строки в `application.ErrNotFound`, а HTTP-адаптер преобразует эту ошибку в `404`.
 
 ### Запись маркера
 

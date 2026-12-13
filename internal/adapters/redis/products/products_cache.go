@@ -5,12 +5,11 @@ package products
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"math/rand/v2"
 	"time"
 
-	"github.com/forest-shadow/hm-cached-products/internal/adapters/redis"
+	"golang.org/x/sync/singleflight"
+
 	"github.com/forest-shadow/hm-cached-products/internal/application"
 	"github.com/forest-shadow/hm-cached-products/internal/product"
 )
@@ -26,27 +25,38 @@ type CacheClient interface {
 	Delete(context.Context, ...string) error
 }
 
-type Observer func(kind, operation, result string)
-
-type Config struct {
-	Namespace   string
-	TTL         time.Duration
-	StatsTTL    time.Duration
+type SingleflightConfig struct {
+	Enabled     bool
 	LoadTimeout time.Duration
 }
 
+type Observer func(kind, operation, result string)
+
+type Config struct {
+	Namespace    string
+	TTL          time.Duration
+	StatsTTL     time.Duration
+	LoadTimeout  time.Duration // Bounds direct loads when singleflight is disabled.
+	Singleflight SingleflightConfig
+}
+
 func (c Config) Validate() error {
+	const op = "products.Config.Validate"
+
 	if _, err := newProductKeys(c.Namespace); err != nil {
-		return err
+		return fmt.Errorf("%s: %w", op, err)
 	}
 	if c.TTL <= 0 {
-		return errors.New("cache TTL must be positive")
+		return fmt.Errorf("%s: cache TTL must be positive", op)
 	}
 	if c.StatsTTL <= 0 {
-		return errors.New("stats cache TTL must be positive")
+		return fmt.Errorf("%s: stats cache TTL must be positive", op)
 	}
 	if c.LoadTimeout < 0 {
-		return errors.New("cache load timeout must not be negative")
+		return fmt.Errorf("%s: cache load timeout must not be negative", op)
+	}
+	if c.Singleflight.Enabled && c.Singleflight.LoadTimeout <= 0 {
+		return fmt.Errorf("%s: singleflight load timeout must be positive when enabled", op)
 	}
 	return nil
 }
@@ -57,6 +67,7 @@ type CachedProducts struct {
 	products application.ProductRepository
 	stats    application.StatsReader
 	cache    CacheClient
+	loads    singleflight.Group
 	config   Config
 	observe  Observer
 	keys     productKeys
@@ -75,6 +86,7 @@ func New(
 	observe Observer,
 ) (*CachedProducts, error) {
 	const op = "products.New"
+
 	if products == nil || stats == nil || cache == nil {
 		return nil, fmt.Errorf("%s: product repository, stats reader and cache are required", op)
 	}
@@ -88,6 +100,7 @@ func New(
 	if config.LoadTimeout == 0 {
 		config.LoadTimeout = 5 * time.Second
 	}
+
 	return &CachedProducts{
 		products: products,
 		stats:    stats,
@@ -96,63 +109,6 @@ func New(
 		observe:  observe,
 		keys:     keys,
 	}, nil
-}
-
-// Get uses cache-aside: return a valid cached product, otherwise read the
-// authoritative value from PostgreSQL and try to cache it for later requests.
-// Cache failures must not prevent a successful database read.
-func (c *CachedProducts) Get(ctx context.Context, id int64) (product.Product, error) {
-	const op = "products.CachedProducts.Get"
-
-	value, err := c.cache.Get(ctx, c.keys.product(id))
-	cacheWritable := true
-
-	switch {
-	case err == nil:
-		var found productEntry
-		// Accept a decoded entry only if its ID matches and it is either a product
-		// with NotFound=false and Version>0, or an absence marker with
-		// NotFound=true and Version=0. Otherwise reload it from the source.
-		decoded := json.Unmarshal(value, &found) == nil
-		valid := (found.NotFound && found.Version == 0) || (!found.NotFound && found.Version > 0)
-		if decoded && found.ID == id && valid {
-			c.recordCacheEvent("product", "get", "hit")
-			if found.NotFound {
-				return product.Product{}, fmt.Errorf("%s: cached absence: %w", op, application.ErrNotFound)
-			}
-			return found.Product, nil
-		}
-		c.recordCacheEvent("product", "get", "error")
-	case errors.Is(err, redis.ErrNotFound):
-		c.recordCacheEvent("product", "get", "miss")
-	default:
-		// Redis itself failed: still read PostgreSQL, but do not attempt a
-		// write to a cache that may be unavailable.
-		c.recordCacheEvent("product", "get", "error")
-		cacheWritable = false
-	}
-
-	// Cancellation is different from a cache failure: do not start a new DB
-	// query after the caller has abandoned the request.
-	if err := ctx.Err(); err != nil {
-		return product.Product{}, err
-	}
-
-	loadCtx, cancel := context.WithTimeout(ctx, c.config.LoadTimeout)
-	defer cancel()
-	found, err := c.products.Get(loadCtx, id)
-	if err != nil {
-		if cacheWritable && errors.Is(err, application.ErrNotFound) {
-			c.fill(ctx, "product", c.keys.product(id), productEntry{Product: product.Product{ID: id}, NotFound: true}, negativeTTL())
-		}
-		return product.Product{}, fmt.Errorf("%s: load product: %w", op, err)
-	}
-	if !cacheWritable {
-		return found, nil
-	}
-
-	c.fill(ctx, "product", c.keys.product(id), found, productTTL(c.config.TTL))
-	return found, nil
 }
 
 func (c *CachedProducts) Create(ctx context.Context, input product.Input) (product.Product, error) {
@@ -206,26 +162,6 @@ func (c *CachedProducts) recordCacheEvent(kind, operation, result string) {
 	if c.observe != nil {
 		c.observe(kind, operation, result)
 	}
-}
-
-// A negative entry shares the product key, so normal write invalidation removes it.
-type productEntry struct {
-	product.Product
-	NotFound bool `json:"not_found,omitempty"`
-}
-
-// productTTL spreads expiration by up to ten percent in either direction.
-func productTTL(base time.Duration) time.Duration {
-	spread := base / 10
-	// Keep the upper bound representable for any valid time.Duration.
-	if room := time.Duration(1<<63-1) - base; spread > room {
-		spread = room
-	}
-	return base - spread + time.Duration(rand.Int64N(int64(2*spread)+1))
-}
-
-func negativeTTL() time.Duration {
-	return 15*time.Second + time.Duration(rand.Int64N(int64(15*time.Second)+1))
 }
 
 // fill serializes entry as JSON and attempts to store it in Redis under key

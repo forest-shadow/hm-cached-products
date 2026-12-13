@@ -18,7 +18,8 @@ var (
 type productKeys struct{ namespace string }
 
 func newProductKeys(namespace string) (productKeys, error) {
-	const op = "redis.products.newProductKeys"
+	const op = "products.newProductKeys"
+
 	if !namespacePattern.MatchString(namespace) {
 		return productKeys{}, fmt.Errorf("%s: must contain only letters, digits, '-' or '_'", op)
 	}

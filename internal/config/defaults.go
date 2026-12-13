@@ -24,6 +24,8 @@ func setDefaults(v *viper.Viper, appEnv AppEnv) {
 		"redis.ttl":                        5 * time.Minute,
 		"redis.stats_ttl":                  30 * time.Second,
 		"redis.timeout":                    100 * time.Millisecond,
+		"redis.singleflight.enabled":       true,
+		"redis.singleflight.load_timeout":  5 * time.Second,
 	} {
 		v.SetDefault(key, value)
 	}

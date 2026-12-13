@@ -17,6 +17,8 @@ import (
 )
 
 type fakeRedis struct {
+	readCalls int
+	setCalls  int
 	mu        sync.Mutex
 	items     map[string][]byte
 	getErr    error
@@ -32,6 +34,7 @@ type fakeRedis struct {
 func (c *fakeRedis) Get(_ context.Context, key string) ([]byte, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.readCalls++
 	c.lastKey = key
 	if c.getErr != nil {
 		return nil, c.getErr
@@ -46,6 +49,7 @@ func (c *fakeRedis) Get(_ context.Context, key string) ([]byte, error) {
 func (c *fakeRedis) Set(_ context.Context, key string, value []byte, ttl time.Duration) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.setCalls++
 	c.lastKey, c.lastTTL = key, ttl
 
 	if c.setErr != nil {
@@ -308,15 +312,19 @@ func TestConfigValidation(t *testing.T) {
 		{name: "stats TTL is zero", config: Config{Namespace: "a", TTL: time.Second}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := tc.config.Validate(); err == nil {
+			err := tc.config.Validate()
+			if err == nil {
 				t.Fatalf("Validate(%+v) error = nil, want validation error", tc.config)
+			}
+			if !strings.HasPrefix(err.Error(), "products.Config.Validate: ") {
+				t.Errorf("Validate() error = %q, want operation prefix", err)
 			}
 		})
 	}
 }
 
 func TestCachedProductsSourceErrorsRetainIdentityAndOperation(t *testing.T) {
-	for _, sourceErr := range []error{application.ErrNotFound, context.Canceled, context.DeadlineExceeded} {
+	for _, sourceErr := range []error{application.ErrNotFound, context.Canceled, context.DeadlineExceeded, errors.New("database unavailable")} {
 		store := &fakeRepo{getErr: sourceErr, statsErr: sourceErr, writeErr: sourceErr}
 		redisFake := &fakeRedis{items: map[string][]byte{}}
 		cachedRepo, err := New(store, store, redisFake, Config{Namespace: "products", TTL: time.Second, StatsTTL: time.Second}, nil)
@@ -342,6 +350,9 @@ func TestCachedProductsSourceErrorsRetainIdentityAndOperation(t *testing.T) {
 				if !strings.HasPrefix(err.Error(), "products.CachedProducts."+tc.name+": ") {
 					t.Errorf("error = %q, want operation prefix", err)
 				}
+				if strings.Count(err.Error(), "products.CachedProducts."+tc.name+": ") != 1 {
+					t.Errorf("error = %q, want public operation exactly once", err)
+				}
 			})
 		}
 		wantEntries := 0
@@ -363,6 +374,8 @@ func TestCachedProductsRejectsInvalidWindowBeforeIO(t *testing.T) {
 	}
 	if _, err := cachedRepo.Stats(context.Background(), 1, "invalid", nil); !errors.Is(err, application.ErrInvalidWindow) {
 		t.Fatalf("Stats() error = %v, want invalid window", err)
+	} else if !strings.HasPrefix(err.Error(), "products.CachedProducts.Stats: ") {
+		t.Errorf("Stats() error = %q, want operation prefix", err)
 	}
 	if redisFake.lastKey != "" || store.statsCalls != 0 {
 		t.Errorf("invalid window reached storage: key=%q, source calls=%d", redisFake.lastKey, store.statsCalls)
@@ -380,9 +393,13 @@ func TestCachedProductsCanceledReadsDoNotReachSource(t *testing.T) {
 	cancel()
 	if _, err := cachedRepo.Get(ctx, 1); !errors.Is(err, context.Canceled) {
 		t.Errorf("Get() error = %v, want context.Canceled", err)
+	} else if !strings.HasPrefix(err.Error(), "products.CachedProducts.Get: ") {
+		t.Errorf("Get() error = %q, want operation prefix", err)
 	}
 	if _, err := cachedRepo.Stats(ctx, 1, "24h", nil); !errors.Is(err, context.Canceled) {
 		t.Errorf("Stats() error = %v, want context.Canceled", err)
+	} else if !strings.HasPrefix(err.Error(), "products.CachedProducts.Stats: ") {
+		t.Errorf("Stats() error = %q, want operation prefix", err)
 	}
 	if store.getCalls != 0 || store.statsCalls != 0 {
 		t.Errorf("canceled reads reached source: product calls=%d, stats calls=%d", store.getCalls, store.statsCalls)
@@ -511,6 +528,8 @@ func TestProductCacheRules(t *testing.T) {
 		for range 2 {
 			if _, err := c.Get(t.Context(), 3); !errors.Is(err, application.ErrNotFound) {
 				t.Fatalf("Get() error = %v, want not found", err)
+			} else if !strings.HasPrefix(err.Error(), "products.CachedProducts.Get: ") {
+				t.Errorf("Get() error = %q, want operation prefix on miss and hit", err)
 			}
 		}
 		if store.getCalls != 1 || cache.lastTTL < 15*time.Second || cache.lastTTL > 30*time.Second {
@@ -577,4 +596,16 @@ func TestProductSourceFallbackIsBounded(t *testing.T) {
 	if len(cache.items) != 0 {
 		t.Fatal("a source timeout was negatively cached")
 	}
+}
+
+func (c *fakeRedis) reads() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.readCalls
+}
+
+func (c *fakeRedis) writes() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.setCalls
 }
