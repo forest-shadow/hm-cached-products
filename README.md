@@ -65,7 +65,7 @@ go tool task test:singleflight
 go tool task test:singleflight REPORT='/tmp/singleflight-check/{run_id}/result.json'
 ```
 
-Тест сам поднимает временные PostgreSQL, Redis и HTTP API. Для карточки и статистики при 100 одновременных промахах ожидаются 100 SQL-загрузок без singleflight и одна с ним; дополнительно проверяются ответы и тёплое чтение. Каждый запуск сохраняет один JSON с результатами и условиями проверки в `artifacts/singleflight-check/<run-id>/result.json`, создавая отдельный каталог для каждого прогона. Путь можно изменить через `REPORT`. Порядок барьера, параметры и диагностика описаны в [инструкции теста](tests/integration/singleflight/README.md).
+Тест сам поднимает временные PostgreSQL, Redis и HTTP API. Для карточки и статистики при 100 одновременных промахах ожидаются 100 SQL-загрузок без singleflight и одна с ним; дополнительно проверяются ответы и тёплое чтение. Ручной `test:singleflight` сохраняет один JSON с результатами и условиями проверки в `artifacts/singleflight-check/<run-id>/result.json`, создавая отдельный каталог для каждого прогона. Общий `test:integration` и прямой `go test` выполняют ту же проверку без артефактов по умолчанию; экспорт включается явно заданным `SINGLEFLIGHT_TEST_REPORT`. Путь можно изменить через `REPORT`. Порядок барьера, параметры и диагностика описаны в [инструкции теста](tests/integration/singleflight/README.md).
 
 ## Ручная проверка API в Postman
 

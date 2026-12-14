@@ -107,23 +107,22 @@ type fixture struct {
 
 func TestSingleflightHTTP(t *testing.T) {
 	reportPath := os.Getenv("SINGLEFLIGHT_TEST_REPORT")
-	if reportPath == "" {
-		reportPath = "artifacts/singleflight-check/{run_id}/result.json"
-	}
 	report := newReport()
 	// Registered first: export after server, pool and container cleanups, including failures.
-	t.Cleanup(func() {
-		report.Passed = !t.Failed() && report.ResponsesMatchAcrossModes
-		if !report.Passed && report.Problem == "" {
-			report.Problem = "complete comparison was not executed"
-			if t.Failed() {
-				report.Problem = "setup or cleanup failed; see go test output"
+	if reportPath != "" {
+		t.Cleanup(func() {
+			report.Passed = !t.Failed() && report.ResponsesMatchAcrossModes
+			if !report.Passed && report.Problem == "" {
+				report.Problem = "complete comparison was not executed"
+				if t.Failed() {
+					report.Problem = "setup or cleanup failed; see go test output"
+				}
 			}
-		}
-		if err := report.write(reportPath); err != nil {
-			t.Errorf("export report: %v", err)
-		}
-	})
+			if err := report.write(reportPath); err != nil {
+				t.Errorf("export report: %v", err)
+			}
+		})
+	}
 	clients := 100
 	if value := os.Getenv("SINGLEFLIGHT_TEST_CLIENTS"); value != "" {
 		parsed, err := strconv.Atoi(value)

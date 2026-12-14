@@ -77,7 +77,7 @@ tasks:
       - bash infrastructure/load-testing/k6/experiments/update-comparison.sh
 
   test:singleflight:
-    desc: run the autonomous singleflight HTTP integration test (requires Docker)
+    desc: run the singleflight HTTP check and save a per-run report (requires Docker)
     silent: true
     env:
       SINGLEFLIGHT_TEST_CLIENTS: '{{.CLIENTS | default "100"}}'

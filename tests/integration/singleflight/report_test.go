@@ -42,6 +42,9 @@ func newReport() report {
 		"fixture": "product 3, version 1, two views on fixed UTC days; stats window=all",
 		"scope":   "duplicate-work correctness; no latency or throughput measurements",
 	}}
+	if os.Getenv("SINGLEFLIGHT_TEST_REPORT") == "" {
+		return r
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	commit, err := exec.CommandContext(ctx, "git", "rev-parse", "HEAD").Output()
