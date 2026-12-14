@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "started_at_utc": "2026-12-14T11:47:03.979306794Z",
+  "commit": "441c55502d376f89f4060095a4decc6d5486ef49",
+  "working_tree_dirty": true,
+  "passed": true,
+  "clients_per_cold_wave": 100,
+  "settings": {
+    "api": "in-process HTTP with production adapters",
+    "api_instances_per_mode": 1,
+    "barrier_timeout": "8s",
+    "fixture": "product 3, version 1, two views on fixed UTC days; stats window=all",
+    "http_timeout": "20s",
+    "postgres_image": "postgres:19.0-bookworm@sha256:f8b826440669ad283328d2ac8326682539eddd91867904ad5abf4ec19269d241",
+    "postgres_pool_max_open_connections": 20,
+    "product_and_stats_ttl": "5m0s",
+    "redis_image": "redis:8.12.1-alpine@sha256:87c61606a75b9881ae72965b6c1e3a6d676294877cad108035812c34b06b7434",
+    "redis_timeout": "1s",
+    "scope": "duplicate-work correctness; no latency or throughput measurements",
+    "source_and_singleflight_load_timeout": "15s",
+    "sql_barrier": "ACCESS EXCLUSIVE on products until all clients miss and expected SQL waits on the lock"
+  },
+  "modes": [
+    {
+      "singleflight": false,
+      "cases": [
+        {
+          "kind": "product",
+          "passed": true,
+          "blocked_sql_queries": 20,
+          "overlap_verified": true,
+          "cold_wave": {
+            "successful_requests": 100,
+            "logical_misses": 100,
+            "logical_hits": 0,
+            "sql_loads": 100,
+            "cache_fills": 100,
+            "error_events": 0
+          },
+          "warm_read": {
+            "successful_requests": 1,
+            "logical_misses": 0,
+            "logical_hits": 1,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0
+          },
+          "responses_equal": true,
+          "warm_verified": true
+        },
+        {
+          "kind": "stats",
+          "passed": true,
+          "blocked_sql_queries": 20,
+          "overlap_verified": true,
+          "cold_wave": {
+            "successful_requests": 100,
+            "logical_misses": 100,
+            "logical_hits": 0,
+            "sql_loads": 100,
+            "cache_fills": 100,
+            "error_events": 0
+          },
+          "warm_read": {
+            "successful_requests": 1,
+            "logical_misses": 0,
+            "logical_hits": 1,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0
+          },
+          "responses_equal": true,
+          "warm_verified": true
+        }
+      ]
+    },
+    {
+      "singleflight": true,
+      "cases": [
+        {
+          "kind": "product",
+          "passed": true,
+          "blocked_sql_queries": 1,
+          "overlap_verified": true,
+          "cold_wave": {
+            "successful_requests": 100,
+            "logical_misses": 100,
+            "logical_hits": 0,
+            "sql_loads": 1,
+            "cache_fills": 1,
+            "error_events": 0
+          },
+          "warm_read": {
+            "successful_requests": 1,
+            "logical_misses": 0,
+            "logical_hits": 1,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0
+          },
+          "responses_equal": true,
+          "warm_verified": true
+        },
+        {
+          "kind": "stats",
+          "passed": true,
+          "blocked_sql_queries": 1,
+          "overlap_verified": true,
+          "cold_wave": {
+            "successful_requests": 100,
+            "logical_misses": 100,
+            "logical_hits": 0,
+            "sql_loads": 1,
+            "cache_fills": 1,
+            "error_events": 0
+          },
+          "warm_read": {
+            "successful_requests": 1,
+            "logical_misses": 0,
+            "logical_hits": 1,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0
+          },
+          "responses_equal": true,
+          "warm_verified": true
+        }
+      ]
+    }
+  ],
+  "responses_match_across_modes": true
+}

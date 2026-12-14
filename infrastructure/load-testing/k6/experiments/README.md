@@ -86,7 +86,7 @@ REPEATS=4 PROFILE=mixed PRE_ALLOCATED_VUS_20=20 PRE_ALLOCATED_VUS_200=40 MEASURE
 go tool task load:cache-aside OPEN_GRAFANA=false
 ```
 
-Задача `load:cache-aside` сохраняет прежний эксперимент без singleflight. Скрипт явно отключает объединение, независимо от унаследованного `APP_REDIS_SINGLEFLIGHT_ENABLED`.
+Задача `load:cache-aside` сохраняет прежний эксперимент без singleflight. Скрипт явно отключает объединение, независимо от унаследованного `APP_REDIS_SINGLEFLIGHT_ENABLED`. Работу singleflight при перекрывающихся промахах проверяет [интеграционный тест](../../../../tests/integration/singleflight/README.md), входящий в `go tool task test:integration`.
 
 [cache-aside-load.sh](cache-aside-load.sh) использует общий `read/run.sh` и **те же параметры нагрузки, что и [сохранённый baseline чтения](../../../../artifacts/baseline/load/20261206T125343Z_ae5f2f6/README.md)**:
 

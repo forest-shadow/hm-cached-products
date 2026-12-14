@@ -76,10 +76,20 @@ tasks:
     cmds:
       - bash infrastructure/load-testing/k6/experiments/update-comparison.sh
 
-  test:integration:
-    desc: run PostgreSQL repository and Redis cache integration tests (requires Docker)
+  test:singleflight:
+    desc: run the autonomous singleflight HTTP integration test (requires Docker)
+    silent: true
+    env:
+      SINGLEFLIGHT_TEST_CLIENTS: '{{.CLIENTS | default "100"}}'
+      SINGLEFLIGHT_TEST_REPORT: '{{.REPORT | default "artifacts/singleflight-check/{run_id}/result.json"}}'
+      SINGLEFLIGHT_TEST_DIAGNOSTICS: '{{.DIAGNOSTICS | default "false"}}'
     cmds:
-      - go test -tags=integration -count=1 -timeout=5m ./internal/adapters/postgres/... ./internal/adapters/redis/...
+      - go test -tags=integration -count=1 -timeout=5m -v ./tests/integration/singleflight
+
+  test:integration:
+    desc: run PostgreSQL, Redis and singleflight HTTP integration tests (requires Docker)
+    cmds:
+      - go test -tags=integration -count=1 -timeout=5m ./internal/adapters/postgres/... ./internal/adapters/redis/... ./tests/integration/...
 
   test:monitoring:
     desc: run monitoring integration and PromQL tests (requires Docker Compose)

@@ -163,8 +163,9 @@ services:
   redis:
     image: redis:8.12.1-alpine@sha256:87c61606a75b9881ae72965b6c1e3a6d676294877cad108035812c34b06b7434
     command: ["redis-server", "--save", "", "--appendonly", "no"]
+    # Allow overriding the host port when Docker Desktop/WSL reserves a port range.
     ports:
-      - "127.0.0.1:56379:6379"
+      - "127.0.0.1:${REDIS_HOST_PORT:-16379}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s

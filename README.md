@@ -31,15 +31,15 @@ go tool task dev:start
 go test ./...
 ```
 
-Интеграционные тесты PostgreSQL-репозитория и Redis-кэша по умолчанию используют Docker и запускаются отдельно:
+Интеграционные тесты PostgreSQL-репозитория, Redis-кэша и singleflight через HTTP используют Docker и запускаются отдельно:
 
 ```sh
 go tool task test:integration
 # Либо напрямую:
-go test -tags=integration -count=1 -timeout=5m ./internal/adapters/postgres/... ./internal/adapters/redis/...
+go test -tags=integration -count=1 -timeout=5m ./internal/adapters/postgres/... ./internal/adapters/redis/... ./tests/integration/...
 ```
 
-Testcontainers поднимает один временный PostgreSQL 19 для набора проверок, применяет Goose-миграции и удаляет контейнер после завершения.
+Для проверок PostgreSQL-репозитория Testcontainers поднимает один временный PostgreSQL 19, применяет Goose-миграции и удаляет контейнер после завершения.
 Перед каждым сценарием таблицы очищаются, включая seed-данные; проверки статистики используют фиксированные даты.
 Проверяются CRUD, версии и обновления без изменений, откат при ошибке SQL, конкурентные обновления, статистика и таймауты при блокировке таблицы и исчерпании пула.
 Dev- и benchmark-базы для этих тестов не используются. Тесты завершаются ошибкой, если Docker недоступен.
@@ -57,6 +57,15 @@ go test -tags=integration -count=1 -timeout=10m ./infrastructure/monitoring
 ```
 
 Интеграционный тест поднимает временный стенд PostgreSQL, exporter, Prometheus и Grafana. Отдельные подтесты проверяют exporter и получение метрик через источник Grafana. Дополнительно `promtool` проверяет результаты важных PromQL-выражений на заданных рядах. Подробности — в [инструкции мониторинга](infrastructure/monitoring/README.md).
+
+Интеграционная проверка singleflight входит в `test:integration`. Адресный запуск и выбор другого пути отчёта:
+
+```sh
+go tool task test:singleflight
+go tool task test:singleflight REPORT='/tmp/singleflight-check/{run_id}/result.json'
+```
+
+Тест сам поднимает временные PostgreSQL, Redis и HTTP API. Для карточки и статистики при 100 одновременных промахах ожидаются 100 SQL-загрузок без singleflight и одна с ним; дополнительно проверяются ответы и тёплое чтение. Каждый запуск сохраняет один JSON с результатами и условиями проверки в `artifacts/singleflight-check/<run-id>/result.json`, создавая отдельный каталог для каждого прогона. Путь можно изменить через `REPORT`. Порядок барьера, параметры и диагностика описаны в [инструкции теста](tests/integration/singleflight/README.md).
 
 ## Ручная проверка API в Postman
 
@@ -112,11 +121,13 @@ http_server:
 
 Непустые значения окружения переопределяют YAML; отсутствие секции `redis` не мешает задать все пять настроек через окружение. TTL товара, TTL статистики и таймаут должны быть положительными. Таймаут ограничивает каждую операцию Redis, включая инвалидацию. TTL карточки получает случайный разброс ±10%; подтверждённое отсутствие товара кешируется отдельно на случайные 15–30 секунд. Статистика хранится в Redis в течение `stats_ttl` (по умолчанию 30 секунд). При промахе запрос синхронно читает PostgreSQL с предельным сроком `postgres.operation_timeout`.
 
-`task dev:infra.up` поднимает PostgreSQL и Redis. Для API на хосте Redis доступен по адресу `localhost:56379`:
+`task dev:infra.up` поднимает PostgreSQL и Redis. Для API на хосте Redis доступен по адресу `localhost:16379`:
 
 ```sh
-APP_ENV=local APP_REDIS_ADDR=localhost:56379 go run ./cmd/api
+APP_ENV=local APP_REDIS_ADDR=localhost:16379 go run ./cmd/api
 ```
+
+Порт Redis на хосте задаётся через `REDIS_HOST_PORT` (по умолчанию `16379`). Если порт занят или зарезервирован Windows/Docker Desktop, выберите другой: например, `REDIS_HOST_PORT=16380 task dev:infra.up`. Для локального API укажите соответствующий порт в `APP_REDIS_ADDR`. Контейнерный API обращается к Redis по адресу `redis:6379`.
 
 Compose передаёт все пять переменных в API. Кэш по умолчанию выключен; включение для контейнерного API:
 
