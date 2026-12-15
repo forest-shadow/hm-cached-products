@@ -9,6 +9,8 @@
 
 Организация конкретных экспериментов вынесена в [experiments/](experiments/README.md): `baseline-pilot.sh` готовит стенд и запускает пилот чтения, `baseline-load.sh` запускает сессию baseline на 20 и 200 RPS с отдельными результатами каждого уровня, `cache-aside-load.sh` выполняет повторы Cache-Aside без singleflight с теми же параметрами нагрузки, что и сохранённый baseline, `update-comparison.sh` переключает стратегии API и запускает обновления. Команды Taskfile: `go tool task load:pilot`, `go tool task load:baseline`, `go tool task load:cache-aside` и `go tool task load:update`. Объединение перекрывающихся промахов проверяет [интеграционный Go-тест](../../../tests/integration/singleflight/README.md), входящий в `go tool task test:integration`. Режим приложения, инфраструктура и путь артефактов относятся к эксперименту; добавление кэша само по себе не требует копии сценария чтения.
 
+Контролируемые проверки singleflight и межузловой аренды, границы их результатов и план отдельного нагрузочного сравнения описаны в [методике защиты от лавины запросов](../../../docs/load-testing/stampede-protection.md).
+
 ## Общие модули
 
 | Файл | Назначение |

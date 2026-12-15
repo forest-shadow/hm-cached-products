@@ -5,6 +5,7 @@ package products
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -414,5 +415,145 @@ func startLocalIntegrationRedis(t *testing.T, binary string) (string, func(conte
 			t.Fatal("local Redis did not become ready")
 		case <-ticker.C:
 		}
+	}
+}
+
+func TestRedisLeaseOwnershipIntegration(t *testing.T) {
+	addr, _ := startIntegrationRedis(t)
+	client, err := redis.NewClient(addr, time.Second, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	raw := goredis.NewClient(&goredis.Options{Addr: addr})
+	defer raw.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	key := "lease-integration:lock"
+	if acquired, err := client.TryAcquire(ctx, key, "old", time.Minute); err != nil || !acquired {
+		t.Fatalf("first acquire = %v, %v", acquired, err)
+	}
+	if acquired, err := client.TryAcquire(ctx, key, "new", time.Minute); err != nil || acquired {
+		t.Fatalf("contended acquire = %v, %v", acquired, err)
+	}
+	if removed, err := client.Release(ctx, key, "new"); err != nil || removed {
+		t.Fatalf("non-owner release = %v, %v", removed, err)
+	}
+	// Shorten the actual lease and wait for expiration, without assuming scheduler timing.
+	if err := raw.PExpire(ctx, key, 10*time.Millisecond).Err(); err != nil {
+		t.Fatal(err)
+	}
+	ticker := time.NewTicker(5 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		exists, err := raw.Exists(ctx, key).Result()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if exists == 0 {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		case <-ticker.C:
+		}
+	}
+	if acquired, err := client.TryAcquire(ctx, key, "new", time.Minute); err != nil || !acquired {
+		t.Fatalf("acquire after expiry = %v, %v", acquired, err)
+	}
+	if removed, err := client.Release(ctx, key, "old"); err != nil || removed {
+		t.Fatalf("expired owner release = %v, %v", removed, err)
+	}
+	if value, err := raw.Get(ctx, key).Result(); err != nil || value != "new" {
+		t.Fatalf("new lease = %q, %v", value, err)
+	}
+	if removed, err := client.Release(ctx, key, "new"); err != nil || !removed {
+		t.Fatalf("owner release = %v, %v", removed, err)
+	}
+}
+
+func TestDistributedLockWithRealRedisIntegration(t *testing.T) {
+	addr, _ := startIntegrationRedis(t)
+	for _, kind := range []string{"product", "stats"} {
+		t.Run(kind, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			entered := make(chan struct{}, 3)
+			release := make(chan struct{})
+			defer func() {
+				select {
+				case <-release:
+				default:
+					close(release)
+				}
+			}()
+			source := &concurrentStore{getCalls: map[int64]int{}, statsCalls: map[string]int{}}
+			source.onGet = func(ctx context.Context, _ int64) error {
+				entered <- struct{}{}
+				select {
+				case <-release:
+					return nil
+				case <-ctx.Done():
+					return ctx.Err()
+				}
+			}
+			source.onStats = func(ctx context.Context, _ int64, _ string) error { return source.onGet(ctx, 3) }
+			repos := make([]*CachedProducts, 3)
+			contended := make(chan struct{}, 3)
+			for i := range repos {
+				client, err := redis.NewClient(addr, time.Second, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer client.Close()
+				repos[i], err = New(source, source, client, Config{
+					Namespace: "real_stampede_" + kind, TTL: time.Minute, StatsTTL: time.Minute,
+					Singleflight:    SingleflightConfig{Enabled: true, LoadTimeout: 5 * time.Second},
+					DistributedLock: DistributedLockConfig{Enabled: true, LeaseTTL: 6 * time.Second, WaitTimeout: 3 * time.Second, PollInterval: 5 * time.Millisecond, ReleaseTimeout: time.Second},
+				}, func(_ string, op, result string) {
+					if op == "lock" && result == "contended" {
+						contended <- struct{}{}
+					}
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			results := make(chan error, 100)
+			for i := range 100 {
+				go func() {
+					repo := repos[i%3]
+					if kind == "product" {
+						found, err := repo.Get(ctx, 3)
+						if err == nil && found.ID != 3 {
+							err = fmt.Errorf("wrong product: %+v", found)
+						}
+						results <- err
+					} else {
+						found, err := repo.Stats(ctx, 3, "24h", nil)
+						if err == nil && (found.ProductID != 3 || found.Window != "24h") {
+							err = fmt.Errorf("wrong stats: %+v", found)
+						}
+						results <- err
+					}
+				}()
+			}
+			waitForSignal(t, entered, "source load with real Redis")
+			for range 2 {
+				waitForSignal(t, contended, "real Redis lease contention")
+			}
+			close(release)
+			for range 100 {
+				if err := waitForError(t, results, "real Redis result"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			products, stats := source.reads()
+			t.Logf("instances=3 callers=100 kind=%s source_loads=%d", kind, products+stats)
+			if kind == "product" && (products != 1 || stats != 0) || kind == "stats" && (products != 0 || stats != 1) {
+				t.Fatalf("SQL source loads = product %d, stats %d; want one %s", products, stats, kind)
+			}
+		})
 	}
 }

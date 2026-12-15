@@ -17,6 +17,7 @@ type Metrics struct {
 	cacheRequests         *prometheus.CounterVec
 	cacheFills            *prometheus.CounterVec
 	cacheInvalidation     *prometheus.CounterVec
+	cacheLockEvents       *prometheus.CounterVec
 	redisClientOperations *prometheus.CounterVec
 	redisClientDuration   *prometheus.HistogramVec
 }
@@ -92,10 +93,13 @@ func New() *Metrics {
 		},
 		[]string{"cache", "result"},
 	)
+	cacheLockEvents := prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "cache_lock_events_total", Help: "Distributed cache fill lease events by cached data and result.",
+	}, []string{"cache", "result"})
 	redisClientOperations := prometheus.NewCounterVec(
 		prometheus.CounterOpts{
 			Name: "redis_client_operations_total",
-			Help: "Application Redis client operations by operation and result: ok, miss, or error.",
+			Help: "Application Redis client operations by operation and result: ok, miss, error, acquired, contended, released, or lost.",
 		},
 		[]string{"operation", "result"},
 	)
@@ -119,6 +123,7 @@ func New() *Metrics {
 		cacheRequests,
 		cacheFills,
 		cacheInvalidation,
+		cacheLockEvents,
 		redisClientOperations,
 		redisClientDuration,
 
@@ -137,6 +142,7 @@ func New() *Metrics {
 		cacheRequests:         cacheRequests,
 		cacheFills:            cacheFills,
 		cacheInvalidation:     cacheInvalidation,
+		cacheLockEvents:       cacheLockEvents,
 		redisClientOperations: redisClientOperations,
 		redisClientDuration:   redisClientDuration,
 	}

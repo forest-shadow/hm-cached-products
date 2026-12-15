@@ -139,7 +139,17 @@ func newCachedProducts(
 		TTL:          cfg.TTL,
 		StatsTTL:     cfg.StatsTTL,
 		LoadTimeout:  loadTimeout,
-		Singleflight: cachedproducts.SingleflightConfig{Enabled: cfg.Singleflight.Enabled, LoadTimeout: cfg.Singleflight.LoadTimeout},
+		Singleflight: cachedproducts.SingleflightConfig{
+			Enabled: cfg.Singleflight.Enabled,
+			LoadTimeout: cfg.Singleflight.LoadTimeout,
+		},
+		DistributedLock: cachedproducts.DistributedLockConfig{
+			Enabled: cfg.DistributedLock.Enabled, 
+			LeaseTTL: cfg.DistributedLock.LeaseTTL,
+			WaitTimeout: cfg.DistributedLock.WaitTimeout, 
+			PollInterval: cfg.DistributedLock.PollInterval,
+			ReleaseTimeout: cfg.Timeout,
+		},
 	}, metrics.ObserveCacheEvent)
 	if err != nil {
 		_ = client.Close()

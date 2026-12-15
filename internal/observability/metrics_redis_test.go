@@ -22,6 +22,8 @@ func TestCacheAndRedisMetricsExposition(t *testing.T) {
 		{"stats", "delete", "ok"},
 		{"product", "delete", "error"},
 		{"stats", "delete", "error"},
+		{"product", "lock", "acquired"},
+		{"stats", "lock", "fallback"},
 	} {
 		metrics.ObserveCacheEvent(event.kind, event.operation, event.result)
 	}
@@ -38,6 +40,8 @@ func TestCacheAndRedisMetricsExposition(t *testing.T) {
 	}
 	body := response.Body.String()
 	for _, want := range []string{
+		`cache_lock_events_total{cache="product",result="acquired"} 1`,
+		`cache_lock_events_total{cache="stats",result="fallback"} 1`,
 		`cache_requests_total{cache="product",result="miss"} 2`,
 		`cache_requests_total{cache="product",result="hit"} 1`,
 		`cache_requests_total{cache="product",result="error"} 1`,

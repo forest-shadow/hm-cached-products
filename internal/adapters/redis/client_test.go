@@ -67,6 +67,14 @@ func TestClientOperationsHaveBoundedDeadlines(t *testing.T) {
 				return client.Delete(context.Background(), "key")
 			},
 		},
+		{name: "acquire", wantOperation: "redis.Client.TryAcquire", run: func() error {
+			_, err := client.TryAcquire(context.Background(), "key:lock", "token", time.Second)
+			return err
+		}},
+		{name: "release", wantOperation: "redis.Client.Release", run: func() error {
+			_, err := client.Release(context.Background(), "key:lock", "token")
+			return err
+		}},
 	} {
 		t.Run(operation.name, func(t *testing.T) {
 			start := time.Now()
@@ -82,7 +90,7 @@ func TestClientOperationsHaveBoundedDeadlines(t *testing.T) {
 			}
 		})
 	}
-	for _, operation := range []string{"get", "set", "delete"} {
+	for _, operation := range []string{"get", "set", "delete", "acquire", "release"} {
 		if observed[operation] != 1 {
 			t.Errorf("Redis %s observations = %d, want 1", operation, observed[operation])
 		}

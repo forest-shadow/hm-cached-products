@@ -111,3 +111,60 @@ func (c *Client) Delete(ctx context.Context, keys ...string) error {
 
 	return nil
 }
+
+// TryAcquire obtains a short lease only when no other process owns the key.
+func (c *Client) TryAcquire(ctx context.Context, key, token string, lease time.Duration) (bool, error) {
+	const op = "redis.Client.TryAcquire"
+
+	if key == "" || token == "" || lease <= 0 {
+		return false, fmt.Errorf("%s: key and token must be non-empty and lease must be positive", op)
+	}
+
+	started, outcome := time.Now(), "error"
+	defer func() { c.observeOperation("acquire", outcome, started) }()
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+
+	acquired, err := c.redis.SetNX(ctx, key, token, lease).Result()
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", op, err)
+	}
+	if acquired {
+		outcome = "acquired"
+	} else {
+		outcome = "contended"
+	}
+	return acquired, nil
+}
+
+// Compare the owner token and remove the lease in one atomic operation.
+var releaseLeaseScript = redis.NewScript(`
+if redis.call("GET", KEYS[1]) == ARGV[1] then
+    return redis.call("DEL", KEYS[1])
+end
+return 0`)
+
+// Release removes only the lease still owned by token. A false result means
+// the lease expired or another process has since acquired it.
+func (c *Client) Release(ctx context.Context, key, token string) (bool, error) {
+	const op = "redis.Client.Release"
+	if key == "" || token == "" {
+		return false, fmt.Errorf("%s: key and token must be non-empty", op)
+	}
+	
+	started, outcome := time.Now(), "error"
+	defer func() { c.observeOperation("release", outcome, started) }()
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+
+	removed, err := releaseLeaseScript.Run(ctx, c.redis, []string{key}, token).Int()
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", op, err)
+	}
+	if removed == 1 {
+		outcome = "released"
+	} else {
+		outcome = "lost"
+	}
+	return removed == 1, nil
+}

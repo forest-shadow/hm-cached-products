@@ -15,6 +15,7 @@ fi
 
 # Keep the original control workload even when the parent enables singleflight.
 export APP_REDIS_SINGLEFLIGHT_ENABLED=false
+export APP_REDIS_DISTRIBUTED_LOCK_ENABLED=false
 jq --version >/dev/null
 
 # Pin the saved baseline workload; inherited pilot settings must not change it.

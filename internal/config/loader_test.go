@@ -117,7 +117,8 @@ func TestLoadFromDir(t *testing.T) {
 			tt.want.Redis = RedisCacheConfig{
 				Namespace: "products", TTL: 5 * time.Minute,
 				StatsTTL: 30 * time.Second, Timeout: 100 * time.Millisecond,
-				Singleflight: SingleflightConfig{Enabled: true, LoadTimeout: 5 * time.Second},
+				DistributedLock: DistributedLockConfig{LeaseTTL: 6 * time.Second, WaitTimeout: 500 * time.Millisecond, PollInterval: 25 * time.Millisecond},
+				Singleflight:    SingleflightConfig{Enabled: true, LoadTimeout: 5 * time.Second},
 			}
 			if got != tt.want {
 				t.Fatalf("config = %+v, want %+v", got, tt.want)

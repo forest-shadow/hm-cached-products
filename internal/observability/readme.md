@@ -1,6 +1,6 @@
 # observability
 
-Пакет собирает и публикует метрики HTTP, обращений к PostgreSQL, пула соединений, Redis-клиента, кеширования товаров и статистики, Go runtime и процесса API. Поддерживаются PostgreSQL baseline и Cache-Aside этапа 2.
+Пакет собирает и публикует метрики HTTP, обращений к PostgreSQL, пула соединений, Redis-клиента, кеширования товаров и статистики, Go runtime и процесса API. Поддерживаются PostgreSQL baseline, Cache-Aside, локальный singleflight и межузловая Redis-аренда.
 
 ## Устройство пакета
 
@@ -9,7 +9,7 @@
 | [metrics.go](metrics.go) | `Metrics`, собственный registry, создание метрик, стандартные collectors и HTTP-обработчик выдачи |
 | [metrics_http.go](metrics_http.go) | HTTP middleware, запись статуса ответа, количества и длительности запросов |
 | [metrics_postgres.go](metrics_postgres.go) | Наблюдение SQL-вызовов и регистрация метрик пула через `sql.DBStats` |
-| [metrics_redis.go](metrics_redis.go) | Наблюдение результатов и длительности Redis-операций, чтения кеша, его заполнения и инвалидации |
+| [metrics_redis.go](metrics_redis.go) | Наблюдение результатов и длительности Redis-операций, чтения кеша, его заполнения, инвалидации и событий аренды |
 
 `New()` создаёт отдельный `prometheus.Registry` для каждого экземпляра `Metrics`. Глобальный default registry не используется. Один экземпляр создаётся при запуске API и передаётся в точки сборки HTTP, PostgreSQL и Redis.
 
@@ -45,6 +45,8 @@ flowchart TD
 
 ## Что собирается сейчас
 
+Точные типы, labels и правила подсчёта задают контракты [API и PostgreSQL](../../docs/observability/baseline-metrics.md) и [кеша и Redis-клиента](../../docs/observability/cache-metrics.md). Ниже приведён обзор точек измерения.
+
 | Метрика / группа | Labels и источник |
 | --- | --- |
 | `http_requests_total` | `route`, `method`, `status`; завершённые HTTP-запросы |
@@ -55,11 +57,9 @@ flowchart TD
 | `postgres_pool_max_open_connections` | Лимит пула из `db.Stats()` |
 | `postgres_pool_wait_count` | Накопительное число ожиданий соединения из `db.Stats()` |
 | `postgres_pool_wait_duration_seconds_total` | Суммарное время ожиданий из `db.Stats()` |
-| `cache_requests_total` | `cache`: `product`, `stats`; `result`: `hit`, `miss`, `error`; результат проверки кеша |
-| `cache_fills_total` | `cache`, `result`: `ok`, `error`; попытки заполнения кеша, включая ошибки сериализации |
-| `cache_invalidation_total` | `cache`, `result`: `ok`, `error`; попытки инвалидации каждого вида данных |
-| `redis_client_operations_total` | `operation`: `get`, `set`, `delete`; `result`: `ok`, `miss`, `error`; вызовы Redis-клиента |
-| `redis_client_operation_duration_seconds` | `operation`; длительность вызовов Redis-клиента, включая ошибки и ожидание соединения |
+| `cache_requests_total`, `cache_fills_total`, `cache_invalidation_total` | События чтения, заполнения и инвалидации `CachedProducts` |
+| `cache_lock_events_total` | События межузловой аренды из `ObserveCacheEvent` |
+| `redis_client_operations_total`, `redis_client_operation_duration_seconds` | Результаты и длительности вызовов Redis-клиента, включая захват и освобождение аренды |
 | `go_*` | Стандартный `GoCollector`: память Go, GC, горутины и другие показатели runtime |
 | `process_*` | Стандартный `ProcessCollector`: CPU, RSS и другие показатели процесса |
 
@@ -71,11 +71,7 @@ HTTP `route` берётся из `r.Pattern`, например `GET /products/{i
 
 В [PostgreSQL-репозитории](../adapters/postgres/products/repository.go) инструментированы операции `create_product`, `get_product`, `lock_product`, `update_product`, `check_product_exists`, `delete_product`, `get_product_stats`. Результаты: `ok`, `not_found` при `sql.ErrNoRows`, `error` при остальных ошибках. В `select_for_update` изменение даёт два наблюдения: чтение с блокировкой и запись. В `versioned_update` успешное обновление даёт одно наблюдение; отсутствие результата уточняется отдельным `check_product_exists`. Для `update_product` результат `not_found` означает отсутствие совпадения по ID и версии, включая будущий HTTP `409`; он не равнозначен HTTP `404`.
 
-`cache` обозначает вид кешируемых данных: товар или статистику; на этапе 2 оба хранятся в Redis. `hit` означает, что данные декодированы и прошли проверки `CachedProducts`, `miss` — что ключ отсутствует, `error` — ошибку Redis или некорректные данные. `hit` включает отрицательные маркеры товара, возвращающие 404 без PostgreSQL. Успешный Redis `get` может сопровождаться `cache_requests_total{result="error"}`, если JSON повреждён. Ошибка кеша допускает успешный ответ из PostgreSQL и не равнозначна ошибке HTTP.
-
-Одна инвалидация удаляет товар и все окна статистики одной командой: `redis_client_operations_total{operation="delete"}` увеличивается на один, а `cache_invalidation_total` — на один для `product` и на один для `stats`. Счётчики не отражают число фактически удалённых ключей. Ошибка исходной записи не создаёт события инвалидации.
-
-Redis histogram использует границы от 0,1 мс до 10 с и `+Inf`. Он измеряет вызов Redis-клиента целиком, включая таймауты, но не чтение источника и JSON-кодирование. Фактические чтения источника доступны в `postgres_queries_total` по операциям `get_product` и `get_product_stats`. ID товаров, namespace, окна и полные ключи в labels новых метрик не передаются. Серии появляются после первого соответствующего события; при отключённом кеше Redis- и cache-серии отсутствуют.
+Правила первичных и повторных проверок кеша, отрицательных попаданий, инвалидации и событий аренды описаны в [контракте кеша](../../docs/observability/cache-metrics.md). Он также определяет границы Redis histogram и отличия логических событий кеша от вызовов Redis-клиента.
 
 ## Текущие границы и ограничения
 

@@ -25,6 +25,20 @@ type CacheClient interface {
 	Delete(context.Context, ...string) error
 }
 
+// LockClient coordinates fills across independent caches with token-owned leases.
+type LockClient interface {
+	TryAcquire(context.Context, string, string, time.Duration) (bool, error)
+	Release(context.Context, string, string) (bool, error)
+}
+
+type DistributedLockConfig struct {
+	Enabled        bool
+	LeaseTTL       time.Duration
+	WaitTimeout    time.Duration
+	PollInterval   time.Duration
+	ReleaseTimeout time.Duration
+}
+
 type SingleflightConfig struct {
 	Enabled     bool
 	LoadTimeout time.Duration
@@ -33,11 +47,12 @@ type SingleflightConfig struct {
 type Observer func(kind, operation, result string)
 
 type Config struct {
-	Namespace    string
-	TTL          time.Duration
-	StatsTTL     time.Duration
-	LoadTimeout  time.Duration // Bounds direct loads when singleflight is disabled.
-	Singleflight SingleflightConfig
+	Namespace       string
+	TTL             time.Duration
+	StatsTTL        time.Duration
+	LoadTimeout     time.Duration // Bounds direct loads when singleflight is disabled.
+	Singleflight    SingleflightConfig
+	DistributedLock DistributedLockConfig
 }
 
 func (c Config) Validate() error {
@@ -58,6 +73,20 @@ func (c Config) Validate() error {
 	if c.Singleflight.Enabled && c.Singleflight.LoadTimeout <= 0 {
 		return fmt.Errorf("%s: singleflight load timeout must be positive when enabled", op)
 	}
+	if c.DistributedLock.Enabled {
+		switch {
+		case !c.Singleflight.Enabled:
+			return fmt.Errorf("%s: distributed lock requires local singleflight", op)
+		case c.DistributedLock.LeaseTTL <= c.Singleflight.LoadTimeout:
+			return fmt.Errorf("%s: distributed lock lease must exceed shared load timeout", op)
+		case c.DistributedLock.WaitTimeout <= 0 || c.DistributedLock.WaitTimeout >= c.Singleflight.LoadTimeout:
+			return fmt.Errorf("%s: distributed lock wait timeout must be positive and shorter than shared load timeout", op)
+		case c.DistributedLock.PollInterval <= 0 || c.DistributedLock.PollInterval > c.DistributedLock.WaitTimeout:
+			return fmt.Errorf("%s: distributed lock poll interval must be positive and no longer than wait timeout", op)
+		case c.DistributedLock.ReleaseTimeout <= 0:
+			return fmt.Errorf("%s: distributed lock release timeout must be positive", op)
+		}
+	}
 	return nil
 }
 
@@ -67,6 +96,7 @@ type CachedProducts struct {
 	products application.ProductRepository
 	stats    application.StatsReader
 	cache    CacheClient
+	lock     LockClient
 	loads    singleflight.Group
 	config   Config
 	observe  Observer
@@ -100,11 +130,20 @@ func New(
 	if config.LoadTimeout == 0 {
 		config.LoadTimeout = 5 * time.Second
 	}
+	var lock LockClient
+	if config.DistributedLock.Enabled {
+		var ok bool
+		lock, ok = cache.(LockClient)
+		if !ok {
+			return nil, fmt.Errorf("%s: distributed lock requires a lock-capable cache client", op)
+		}
+	}
 
 	return &CachedProducts{
 		products: products,
 		stats:    stats,
 		cache:    cache,
+		lock:     lock,
 		config:   config,
 		observe:  observe,
 		keys:     keys,

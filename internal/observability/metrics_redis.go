@@ -9,6 +9,8 @@ func (m *Metrics) ObserveCacheEvent(kind, operation, result string) {
 		m.cacheRequests.WithLabelValues(kind, result).Inc()
 	case "set":
 		m.cacheFills.WithLabelValues(kind, result).Inc()
+	case "lock":
+		m.cacheLockEvents.WithLabelValues(kind, result).Inc()
 	case "delete":
 		m.cacheInvalidation.WithLabelValues(kind, result).Inc()
 	}

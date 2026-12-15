@@ -45,25 +45,31 @@ func (c *CachedProducts) Stats(ctx context.Context, id int64, window string, cut
 			}
 			latestStatus = status
 		}
-		if err := loadCtx.Err(); err != nil {
-			return product.Stats{}, err
+		policy := fillAllowed
+		if initialStatus == cacheReadFailed || latestStatus == cacheReadFailed {
+			policy = fillForbidden
 		}
-
-		loaded, err := c.loadStatsFromSource(loadCtx, id, window, cutoff)
-		if err != nil {
-			return product.Stats{}, err
-		}
-		// The source may have returned data after the load was cancelled or timed out.
-		if err := loadCtx.Err(); err != nil {
-			return product.Stats{}, err
-		}
-
-		// Return source data without a fill attempt if either lookup failed.
-		// Keep the write inside the flight so a new load cannot start before SET finishes.
-		if initialStatus != cacheReadFailed && latestStatus != cacheReadFailed {
-			c.fill(loadCtx, "stats", key, loaded, c.config.StatsTTL)
-		}
-		return loaded, nil
+		return loadWithDistributedLock(c, loadCtx, key, "stats", policy,
+			func(checkCtx context.Context) (product.Stats, cacheReadStatus) {
+				return c.lookupStats(checkCtx, id, window)
+			},
+			func(sourceCtx context.Context, policy fillPolicy) (product.Stats, error) {
+				if err := sourceCtx.Err(); err != nil {
+					return product.Stats{}, err
+				}
+				loaded, err := c.loadStatsFromSource(sourceCtx, id, window, cutoff)
+				if err != nil {
+					return product.Stats{}, err
+				}
+				if err := sourceCtx.Err(); err != nil {
+					return product.Stats{}, err
+				}
+				// The lease, like the local flight, covers the complete fill.
+				if policy == fillAllowed {
+					c.fill(sourceCtx, "stats", key, loaded, c.config.StatsTTL)
+				}
+				return loaded, nil
+			})
 	})
 	if err != nil {
 		return product.Stats{}, fmt.Errorf("%s: %w", op, err)
