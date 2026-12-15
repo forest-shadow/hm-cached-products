@@ -1,6 +1,6 @@
 # Инфраструктура стенда
 
-Здесь хранятся конфигурации вспомогательных сервисов и сценарии нагрузки для воспроизводимого запуска и измерения приложения. Состав сервисов, зависимости, порты и подключение файлов задаются в корневом [compose.yaml](../compose.yaml). Выбор инструментов и распределение ответственности закреплены в [стратегии тестирования](../docs/testing-strategy.md).
+Здесь хранятся конфигурации вспомогательных сервисов и сценарии нагрузки для воспроизводимого запуска и измерения приложения. Базовые сервисы, зависимости, порты и подключение файлов задаются в корневом [compose.yaml](../compose.yaml), дополнения топологии — в [compose/](compose/README.md). Выбор инструментов и распределение ответственности закреплены в [стратегии тестирования](../docs/testing-strategy.md).
 
 ## Планируемая структура
 
@@ -9,9 +9,13 @@
 ```text
 infrastructure/
   README.md
+  compose/
+    README.md
+    distributed-lock.yaml
   monitoring/
     README.md
     smoke_integration_test.go
+    api_targets_integration_test.go
     promql_test.go
     testdata/
       postgres-promql.test.json
@@ -19,6 +23,9 @@ infrastructure/
       setup.sql
     prometheus/
       prometheus.yml
+      targets/
+        single-api.yml
+        distributed-lock.yml
     grafana/
       provisioning/
         datasources/
@@ -53,8 +60,13 @@ infrastructure/
       experiments/
         baseline-pilot.sh
         baseline-load.sh
+        cache-aside-load.sh
+        distributed-lock-load.sh
         update-comparison.sh
         README.md
+      tests/
+        experiments/
+          distributed-lock-load.test.ts
       tsconfig.json
       tsconfig.test.json
       package.json
@@ -64,14 +76,16 @@ infrastructure/
 
 | Путь | Назначение |
 | --- | --- |
+| [`compose/`](compose/README.md) | Дополнения топологии обычного стенда; Distributed Lock добавляет два API и выбирает список targets. |
 | `monitoring/` | Общие проверки exporter, источника данных Grafana и результатов PromQL; запуск описан в [README мониторинга](monitoring/README.md). |
 | `monitoring/postgres-exporter/` | Штатный сбор блокировок и транзакций, настройка роли мониторинга. |
-| `monitoring/prometheus/` | Настройки сбора метрик: адреса targets, путь `/metrics`, интервалы и тайм-ауты опроса. |
+| `monitoring/prometheus/` | Общие настройки сбора метрик: путь `/metrics`, интервалы и тайм-ауты; `targets/` содержит отдельные списки для одного и трёх API. |
 | `monitoring/grafana/provisioning/datasources/` | Автоматическое подключение источников данных Grafana, прежде всего Prometheus. |
 | `monitoring/grafana/provisioning/dashboards/` | Настройки загрузки dashboard из файлов. |
 | `monitoring/grafana/dashboards/` | JSON-описания dashboard Product Service для HTTP, SQL, пула соединений и ресурсов процесса сервиса. |
 | [`load-testing/k6/`](load-testing/k6/README.md) | Сценарии чтения и обновления, общие модули, команды запуска и проверки пригодности. |
-| [`load-testing/k6/experiments/`](load-testing/k6/experiments/README.md) | Подготовка стенда, пилот, сессия baseline на 20 и 200 RPS и сравнение стратегий обновления. |
+| [`load-testing/k6/experiments/`](load-testing/k6/experiments/README.md) | Подготовка стенда и запуск экспериментов baseline, Cache-Aside, Distributed Lock и сравнения обновлений. |
+| `load-testing/k6/tests/experiments/` | Проверки оркестрации экспериментов с подставными командами, без Docker и БД. |
 
 ## Связь с приложением и результатами
 

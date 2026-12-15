@@ -20,6 +20,7 @@ jq --version >/dev/null
 
 # Pin the saved baseline workload; inherited pilot settings must not change it.
 export BASE_URL=http://api:8080
+unset BASE_URLS # Keep the saved single-API baseline workload.
 export PROFILE=mixed
 export PREPARATION_DURATION=10s
 export MEASURE_DURATION=2m

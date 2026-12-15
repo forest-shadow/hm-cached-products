@@ -7,9 +7,10 @@
 | Пилот baseline без кэша | [baseline-pilot.sh](baseline-pilot.sh) | [read](../read/README.md) | `go tool task load:pilot` |
 | Сессия baseline: 20 → 200 RPS | [baseline-load.sh](baseline-load.sh) | [read](../read/README.md) | `go tool task load:baseline` |
 | Cache-Aside без singleflight: 20 → 200 RPS | [cache-aside-load.sh](cache-aside-load.sh) | [read](../read/README.md) | `go tool task load:cache-aside` |
+| Distributed Lock off/on: три API, 20 → 200 суммарных RPS | [distributed-lock-load.sh](distributed-lock-load.sh) | [read](../read/README.md) | `go tool task load:distributed-lock` |
 | Сравнение стратегий обновления | [update-comparison.sh](update-comparison.sh) | [update](../update/README.md) | `go tool task load:update` |
 
-Команды выполняются из корня репозитория. Нужны Docker Compose, Bash, Python 3, curl, jq и GNU date. Конфигурации сервисов и мониторинга остаются в Compose и `infrastructure/monitoring/`. Прямой вызов `read/run.sh` или `update/run.sh` предполагает уже подготовленный API.
+Команды выполняются из корня репозитория. Нужны Docker Compose, Bash, curl, jq и GNU date. Базовые сервисы заданы в корневом Compose, дополнения топологии — в `infrastructure/compose/`, настройки мониторинга — в `infrastructure/monitoring/`. Прямой вызов `read/run.sh` или `update/run.sh` предполагает уже подготовленный API.
 
 Готовность HTTP-сервисов проверяется через [shared/wait-http.sh](../shared/wait-http.sh): между неудачными попытками пауза 1 секунда, до 30 повторов в окне 60 секунд, тайм-аут каждого запроса — 3 секунды. Промежуточные ошибки не выводятся. Если сервис так и не стал доступен, скрипт выводит одно сообщение с URL и последней ошибкой curl и останавливает эксперимент.
 
@@ -130,7 +131,47 @@ artifacts/cache-aside/load/<session-id>/
 
 Эксперимент запускает только Cache-Aside. Для сравнения используем сохранённые baseline чтения при сопоставимости условий по [методике](../../../../docs/load-testing/baseline-and-cache-load-testing.md); свежие парные прогоны скрипт не выполняет. В исходной сессии есть по одному измерению на уровень, поэтому для итогового сравнения пяти повторов каждого режима отдельно нужны ещё четыре повтора: `go tool task load:baseline REPEATS=4`. Пять пар сравнения способов обновления не заменяют baseline чтения. Выводы о выигрыше и проверку полноты метрик оформляем после анализа в `docs/load-testing/reports/`.
 
-Нагрузочное сравнение с включённой защитой требует отдельной подготовки API; готовой обёртки для него пока нет. Реализованные конкурентные проверки и план сравнения описаны в [методике защиты от лавины запросов](../../../../docs/load-testing/stampede-protection.md).
+Сравнение локального singleflight остаётся отдельным экспериментом; нагрузочная обёртка Distributed Lock описана ниже. Конкурентные проверки и методика сравнения описаны в [методике защиты от лавины запросов](../../../../docs/load-testing/stampede-protection.md).
+
+## Сравнение Distributed Lock на трёх API
+
+```bash
+go tool task load:distributed-lock
+go tool task load:distributed-lock REPEATS=3
+# Сокращённая техническая проверка; не заменяет измерительную серию.
+go tool task load:distributed-lock PREPARATION_DURATION=2s MEASURE_DURATION=10s OPEN_GRAFANA=false
+```
+
+[distributed-lock-load.sh](distributed-lock-load.sh) использует тот же benchmark PostgreSQL, Redis, миграции, сборку API, Grafana, сценарий `read/scenario.ts`, runner подготовки/измерения и экспортёр Prometheus. Действия HTTP-клиента и проверки ответов не скопированы. Данные `products_benchmark` восстанавливаются один раз перед всей серией и сохраняются в `dataset.sql`; dev-БД `products` не используется. Эксперименты стенда запускаются последовательно, поскольку используют общие сервисы и порты.
+
+В обоих режимах работают **три отдельных контейнера API** с одним собранным образом, независимыми локальными singleflight, SQL-пулами и Redis-клиентами. Общий namespace Redis одинаков у трёх API внутри режима, но различается между режимами и повторами; ключи Redis не удаляются. `singleflight=true` задан явно в обоих режимах. Переключается только `APP_REDIS_DISTRIBUTED_LOCK_ENABLED`: `off=false`, `on=true`. Это сравнение дополнительного эффекта аренды, поэтому сохранённый одноузловой Cache-Aside без singleflight не является контролем этой пары.
+
+[Compose overlay](../../../compose/distributed-lock.yaml) дополняет корневой Compose сервисами `api-2` и `api-3`, переиспользуя настройки `api` через `extends`. Дополнительные HTTP-порты — `127.0.0.1:18081` и `18082`, основной — `18080`. Нужен Compose с поддержкой `!override` (2.24.4 или новее). Prometheus использует общий [prometheus.yml](../../../monitoring/prometheus/prometheus.yml) с прежними jobs `api` и `postgres`, интервалами 5 с и 1 с, хранилищем и dashboard. Overlay заменяет только mount файла targets: вместо списка одного API подключается [список трёх API](../../../monitoring/prometheus/targets/distributed-lock.yml). Каждому API соответствует собственный `instance`. Перед нагрузкой проверяются три HTTP health endpoint и все три scrape target со статусом `up`; снимок targets сохраняется.
+
+Генератор получает `BASE_URLS=http://api:8080,http://api-2:8080,http://api-3:8080` и выбирает адрес round-robin по глобальному номеру итерации. Это прямое распределение между экземплярами, без проверки внешнего балансировщика. **20 и 200 RPS — суммарная нагрузка**, не интенсивность на каждый API. Профиль по умолчанию `mixed`: прежние доли маршрутов и популярности. Бюджеты VU на весь генератор — 20 и 40, подготовка 10 с и измерение 2 минуты на каждый уровень каждого режима.
+
+По умолчанию Grafana открывается в браузере, как в остальных load-задачах; `OPEN_GRAFANA=false` отключает только открытие браузера. `REPEATS=1` по умолчанию. В нечётных повторах порядок `off → on`, в чётных `on → off`. API пересоздаются перед каждым режимом без повторной сборки; между уровнями одного режима продолжают работать, каждый уровень имеет свою подготовку. Образы и снимок данных общие. Параметры `PROFILE`, `PRE_ALLOCATED_VUS_20`, `PRE_ALLOCATED_VUS_200`, `PREPARATION_DURATION`, `MEASURE_DURATION`, `REQUEST_TIMEOUT` и `GRACEFUL_STOP` можно задавать как в других read-экспериментах. TTL обоих кешей по умолчанию 30 с, Redis timeout 100 мс, shared load timeout 5 с, аренда 6 с, ожидание 500 мс, опрос 25 мс. Эти `APP_REDIS_*` длительности можно переопределять через окружение одинаково для обоих режимов; несогласованные настройки отклонит приложение.
+
+```text
+artifacts/distributed-lock/load/<UTC>_<commit>/
+  README.md   # анализ после прогона; скрипт не создаёт
+  dataset.sql
+  off/
+    context.json
+    images.json
+    prometheus-targets.json
+    20rps/    # preparation-summary.json/.md, preparation.log,
+              # k6-summary.json/.md, k6.log, prometheus.json
+    200rps/
+  on/
+    ...       # тот же состав
+```
+
+`context.json` содержит commit, dirty-флаг, номер повтора, плановый порядок режимов, число API, benchmark-БД и выбранные настройки Redis из разрешённой Compose-конфигурации без секретов. Значения по умолчанию берутся из Compose, настройки генератора — из общего runner; скрипт повторно их не задаёт. Реальные параметры генератора, адреса API и окна записываются в summary каждого уровня. Существующие каталоги не перезаписываются. Непригодная подготовка, измерение или ошибка экспорта останавливают серию, сохраняя уже полученные результаты. При обычном завершении и ошибке через EXIT-обработчик дополнительные API останавливаются и удаляются, Prometheus возвращается к файлу targets одного API из корневого Compose. Основной API и инфраструктура остаются работать, как после других экспериментов. При принудительном завершении процесса без EXIT-обработчика очистка автоматически не гарантируется.
+
+Скрипт не генерирует README и аналитический текст. Анализ добавляется в `README.md` сессии после прогона на основе полученных JSON-отчётов, метрик и контекста. Для анализа сравнивать достигнутый RPS, ошибки и dropped iterations, p95/p99 отдельно по маршрутам, SQL на успешный GET, заполнения, `cache_lock_events_total`, Redis-вызовы и длительности, CPU/RSS и пулы **всех трёх** API. Квантили API или отдельных прогонов не усредняются; серверные histogram агрегируются по bucket, ресурсы рассматриваются по экземплярам и суммарно. Экспортёр сохраняет сырые samples jobs `api|postgres` с запасом по краям до переключения режима. Полнота scrape и отсутствие рестартов внутри измерения проверяются при анализе; estimates Prometheus не являются точными дельтами событий.
+
+SQL не задерживается искусственно, одновременный всплеск не задаётся. Нулевой contention или отсутствие выигрыша при быстрой БД — допустимый результат; снижение SQL не является условием PASS k6. Маленький сид и уровни 20/200 RPS не измеряют предельную пропускную способность. Корректность объединения при гарантированном перекрытии подтверждает отдельный [functional-тест](../../../../tests/integration/distributed-lock/README.md). Итоговую оценку эффективности оформляем по [методике stampede](../../../../docs/load-testing/stampede-protection.md), с повторениями и ограничениями результата.
 
 ## Сравнение стратегий обновления
 

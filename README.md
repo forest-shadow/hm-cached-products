@@ -67,6 +67,10 @@ go tool task test:singleflight REPORT='/tmp/singleflight-check/{run_id}/result.j
 
 Тест сам поднимает временные PostgreSQL, Redis и HTTP API. Для карточки и статистики при 100 одновременных промахах ожидаются 100 SQL-загрузок без singleflight и одна с ним; дополнительно проверяются ответы и тёплое чтение. Ручной `test:singleflight` сохраняет один JSON с результатами и условиями проверки в `artifacts/singleflight-check/<run-id>/result.json`, создавая отдельный каталог для каждого прогона. Общий `test:integration` и прямой `go test` выполняют ту же проверку без артефактов по умолчанию; экспорт включается явно заданным `SINGLEFLIGHT_TEST_REPORT`. Путь можно изменить через `REPORT`. Порядок барьера, параметры и диагностика описаны в [инструкции теста](tests/integration/singleflight/README.md).
 
+Проверка Distributed Lock также входит в `test:integration` без экспорта по умолчанию. Адресный `go tool task test:distributed-lock` сравнивает три независимых HTTP API с выключенной и включённой арендой при работающем локальном singleflight: ожидаются 3 → 1 SQL-загрузки и заполнения для карточки и статистики. Отдельно проверяется чтение источника без заполнения при исчерпании ожидания. Каждый адресный прогон сохраняет `artifacts/distributed-lock/functional/<run-id>/result.json`; анализ размещается рядом как `README.md`. Условия, выбор пути отчёта и границы результата описаны в [инструкции Distributed Lock](tests/integration/distributed-lock/README.md).
+
+Нагрузочное сравнение аренды off/on: `go tool task load:distributed-lock`. В обоих режимах три контейнера API с локальным singleflight; прежний сценарий чтения выполняет 20/200 суммарных RPS, отдельную подготовку и измерение, сохраняет k6 и Prometheus в `artifacts/distributed-lock/load/<run-id>/`. По умолчанию один повтор, число задаётся `REPEATS`. Подготовка восстанавливает только benchmark-БД. [Параметры, артефакты и границы сравнения](infrastructure/load-testing/k6/experiments/README.md#сравнение-distributed-lock-на-трёх-api).
+
 ## Ручная проверка API в Postman
 
 Импортируй [коллекцию](docs/cached-products.postman_collection.json) через **Import** в Postman.

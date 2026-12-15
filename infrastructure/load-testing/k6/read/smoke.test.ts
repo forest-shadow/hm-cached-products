@@ -13,6 +13,7 @@ import type { ReadReport } from './summary.ts';
 type MockMode = 'ok' | 'wrong-body' | 'http-error' | 'slow' | 'timeout';
 
 interface RunOverrides {
+  BASE_URLS?: string;
   PROFILE?: WorkloadProfile;
   PHASE?: Phase;
   RATE?: string;
@@ -32,8 +33,10 @@ test('k6 runtime: profiles, body errors, timeout, drain and insufficient VUs', {
   assert.ok(binary);
   const k6Binary = binary;
   const directory = await mkdtemp(join(tmpdir(), 'read-k6-'));
+  const requestsByTarget = new Map<string, number>();
   const server = http.createServer((request, response) => {
     const [, mode, , idString, stats] = (request.url ?? '/').split('/');
+    requestsByTarget.set(mode, (requestsByTarget.get(mode) ?? 0) + 1);
     const id = Number(idString);
     const body = stats ? {
       product_id: id, window: '24h', view_count: 0, unique_view_days: 0,
@@ -65,6 +68,7 @@ test('k6 runtime: profiles, body errors, timeout, drain and insufficient VUs', {
     const output = join(directory, `${mode}-${overrides.PROFILE ?? 'mixed'}.json`);
     const { code, report, markdown, log } = await runK6<ReadReport>(k6Binary, new URL('./scenario.ts', import.meta.url), output, {
       BASE_URL: `http://127.0.0.1:${port}/${mode}`,
+      BASE_URLS: `http://127.0.0.1:${port}/${mode}`,
       PHASE: 'measurement', PROFILE: 'mixed', RATE: '20', PRE_ALLOCATED_VUS: '20',
       DURATION: '1s', REQUEST_TIMEOUT: '500ms', GRACEFUL_STOP: '1s', ...overrides,
     });
@@ -98,6 +102,17 @@ test('k6 runtime: profiles, body errors, timeout, drain and insufficient VUs', {
     assert.equal(report.valid, false);
     assert.equal(report.traffic.failed, report.traffic.completed);
     assert.equal(report.k6.metrics.http_req_failed.values?.rate, 0);
+  });
+  await t.test('one read workload sends correct requests to all three target addresses', async () => {
+    const targets = ['api-1', 'api-2', 'api-3'].map((name) => `http://127.0.0.1:${port}/${name}`);
+    const { code, report, log } = await run('ok', { BASE_URLS: targets.join(','), RATE: '30' });
+    assert.equal(code, 0, log);
+    assert.equal(report.valid, true);
+    assert.deepEqual(report.config.base_urls, targets);
+    const counts = ['api-1', 'api-2', 'api-3'].map((name) => requestsByTarget.get(name) ?? 0);
+    assert.ok(counts.every((n) => n > 0));
+    assert.ok(Math.max(...counts) - Math.min(...counts) <= 1);
+    assert.equal(counts.reduce((sum, n) => sum + n, 0), report.traffic.completed);
   });
   await t.test('HTTP errors fail and remain in the report', async () => {
     const { code, report } = await run('http-error');

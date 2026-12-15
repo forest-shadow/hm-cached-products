@@ -1,0 +1,25 @@
+{
+  "commit": "3e86f037b91deed7e2d95fe551631de037692c7e",
+  "working_tree_dirty": true,
+  "repeat": 1,
+  "mode_order": [
+    "off",
+    "on"
+  ],
+  "api_instances": 3,
+  "database": "products_benchmark",
+  "update_strategy": "versioned_update",
+  "planned_settings": {
+    "APP_REDIS_ADDR": "redis:6379",
+    "APP_REDIS_NAMESPACE": "distributed_benchmark_20261215T114449Z_3e86f03_off",
+    "APP_REDIS_TTL": "30s",
+    "APP_REDIS_STATS_TTL": "30s",
+    "APP_REDIS_TIMEOUT": "100ms",
+    "APP_REDIS_SINGLEFLIGHT_ENABLED": "true",
+    "APP_REDIS_SINGLEFLIGHT_LOAD_TIMEOUT": "5s",
+    "APP_REDIS_DISTRIBUTED_LOCK_ENABLED": "false",
+    "APP_REDIS_DISTRIBUTED_LOCK_LEASE_TTL": "6s",
+    "APP_REDIS_DISTRIBUTED_LOCK_WAIT_TIMEOUT": "500ms",
+    "APP_REDIS_DISTRIBUTED_LOCK_POLL_INTERVAL": "25ms"
+  }
+}

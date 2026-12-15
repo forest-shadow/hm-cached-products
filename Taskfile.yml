@@ -76,6 +76,20 @@ tasks:
     cmds:
       - bash infrastructure/load-testing/k6/experiments/update-comparison.sh
 
+  load:distributed-lock:
+    desc: compare distributed lock off/on across three APIs at 20 and 200 total RPS
+    silent: true
+    env:
+      OPEN_GRAFANA: '{{.OPEN_GRAFANA | default "true"}}'
+      REPEATS: '{{.REPEATS | default "1"}}'
+      PROFILE: '{{.PROFILE | default "mixed"}}'
+      PRE_ALLOCATED_VUS_20: '{{.PRE_ALLOCATED_VUS_20 | default "20"}}'
+      PRE_ALLOCATED_VUS_200: '{{.PRE_ALLOCATED_VUS_200 | default "40"}}'
+      PREPARATION_DURATION: '{{.PREPARATION_DURATION | default "10s"}}'
+      MEASURE_DURATION: '{{.MEASURE_DURATION | default "2m"}}'
+    cmds:
+      - bash infrastructure/load-testing/k6/experiments/distributed-lock-load.sh
+
   test:singleflight:
     desc: run the singleflight HTTP check and save a per-run report (requires Docker)
     silent: true
@@ -87,9 +101,19 @@ tasks:
       - go test -tags=integration -count=1 -timeout=5m -v ./tests/integration/singleflight
 
   test:integration:
-    desc: run PostgreSQL, Redis and singleflight HTTP integration tests (requires Docker)
+    desc: run PostgreSQL, Redis, singleflight and distributed lock HTTP integration tests (requires Docker)
     cmds:
       - go test -tags=integration -count=1 -timeout=5m ./internal/adapters/postgres/... ./internal/adapters/redis/... ./tests/integration/...
+
+  test:distributed-lock:
+    desc: run the distributed lock HTTP check and save a per-run report (requires Docker)
+    silent: true
+    env:
+      DISTRIBUTED_LOCK_TEST_CLIENTS: '{{.CLIENTS | default "30"}}'
+      DISTRIBUTED_LOCK_TEST_REPORT: '{{.REPORT | default "artifacts/distributed-lock/functional/{run_id}/result.json"}}'
+      DISTRIBUTED_LOCK_TEST_DIAGNOSTICS: '{{.DIAGNOSTICS | default "false"}}'
+    cmds:
+      - go test -tags=integration -count=1 -timeout=5m -v ./tests/integration/distributed-lock
 
   test:monitoring:
     desc: run monitoring integration and PromQL tests (requires Docker Compose)

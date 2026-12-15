@@ -2,7 +2,9 @@
 
 Prometheus периодически запрашивает `/metrics` у API и [PostgreSQL exporter](../postgres-exporter/README.md), сохраняет значения как временные ряды и предоставляет их для запросов PromQL. Grafana обращается к Prometheus за данными для графиков. Метрики HTTP, SQL, пула соединений и процесса формирует пакет [internal/observability](../../../internal/observability/readme.md).
 
-В этой директории находится [prometheus.yml](prometheus.yml). Job `api` собирается раз в 5 секунд, job `postgres` — раз в 1 секунду для наблюдения конкурентных обновлений. Используются только штатные метрики exporter и статусы его коллекторов; дополнительных recording rules нет. История хранится семь дней.
+В этой директории находятся общая конфигурация [prometheus.yml](prometheus.yml) и списки API targets в `targets/`. Job `api` собирается раз в 5 секунд, job `postgres` — раз в 1 секунду для наблюдения конкурентных обновлений. Используются только штатные метрики exporter и статусы его коллекторов; дополнительных recording rules нет. История хранится семь дней.
+
+Корневой Compose подключает [targets/single-api.yml](targets/single-api.yml) с одним API. [Overlay Distributed Lock](../../compose/distributed-lock.yaml) заменяет только этот mount на [targets/distributed-lock.yml](targets/distributed-lock.yml) с тремя API. В обоих случаях файл доступен как `/etc/prometheus/api-targets.yml`, а `prometheus.yml`, интервалы, PostgreSQL job, хранилище и Grafana остаются общими.
 
 ## Конфигурация сбора и хранения метрик
 
@@ -19,8 +21,8 @@ storage:
 scrape_configs:
   - job_name: api
     metrics_path: /metrics
-    static_configs:
-      - targets: ["api:8080"]
+    file_sd_configs:
+      - files: ["/etc/prometheus/api-targets.yml"]
 
   - job_name: postgres
     metrics_path: /metrics
@@ -43,7 +45,16 @@ scrape_configs:
 | `job_name: api` | Имя job, добавляемое к собранным метрикам как label `job="api"`. |
 | `metrics_path: /metrics` | HTTP-путь выдачи метрик. `/metrics` используется и по умолчанию; здесь указан явно. |
 | `static_configs` | Явно заданный список targets без автоматического обнаружения сервисов. |
-| `targets: ["api:8080"]` | Адрес API внутри сети Compose. Вместе с путём и стандартной схемой HTTP даёт `http://api:8080/metrics`. |
+| `file_sd_configs` | Обнаружение API targets из YAML-файла, подключённого Compose. Общая конфигурация не дублируется для другого числа API. |
+| `files: ["/etc/prometheus/api-targets.yml"]` | Путь списка API внутри контейнера; обычный стенд и Distributed Lock подключают к нему разные файлы. |
+
+Формат отдельного файла targets:
+
+```yaml
+- targets: ["api:8080"]
+```
+
+В режиме Distributed Lock список содержит `api:8080`, `api-2:8080` и `api-3:8080`. Все адреса получают прежний label `job="api"`, каждый — свой `instance`. Вместе с `metrics_path` адрес даёт, например, `http://api:8080/metrics`; запросы dashboard и экспортёр метрик продолжают работать с прежними jobs.
 
 Параметры и возможность переопределения описаны в [справочнике конфигурации Prometheus](https://prometheus.io/docs/prometheus/latest/configuration/configuration/).
 
@@ -66,6 +77,7 @@ Prometheus хранит историю в volume `prometheus_data`; retention о
 | `--config.file=/etc/prometheus/prometheus.yml` | Путь к конфигурации внутри контейнера. |
 | `--storage.tsdb.path=/prometheus` | Каталог локальной базы временных рядов. |
 | `./infrastructure/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro` | Подключает конфигурацию из репозитория только для чтения. |
+| `./infrastructure/monitoring/prometheus/targets/single-api.yml:/etc/prometheus/api-targets.yml:ro` | Выбирает один API; Distributed Lock overlay подключает к тому же пути список из трёх API. |
 | `prometheus_data:/prometheus` | Сохраняет историю в именованном Docker volume при пересоздании контейнера. |
 | `127.0.0.1:19090:9090` | Делает UI и HTTP API доступными с хоста по `http://localhost:19090`. |
 | `depends_on` | Запускает Prometheus после старта API и PostgreSQL exporter; готовность `/metrics` проверяется самим scrape. |
@@ -105,7 +117,7 @@ curl -fsS http://localhost:18080/products/3
 docker compose restart prometheus
 ```
 
-В текущем Compose автоматическая перезагрузка и HTTP endpoint `/-/reload` не включены. Другие способы применения описаны в [документации конфигурации](https://prometheus.io/docs/prometheus/latest/configuration/configuration/).
+В текущем Compose автоматическая перезагрузка основной конфигурации и HTTP endpoint `/-/reload` не включены. Файловое обнаружение самостоятельно отслеживает содержимое подключённого списка targets. При переключении mount между обычным стендом и Distributed Lock контейнер пересоздаётся командой Compose; `restart` не применяет изменения mounts. Другие способы применения описаны в [документации конфигурации](https://prometheus.io/docs/prometheus/latest/configuration/configuration/).
 
 Конфигурация проверяется `promtool`; интеграционная проверка реального сбора и тесты результатов PromQL описаны в [README мониторинга](../README.md#проверка).
 

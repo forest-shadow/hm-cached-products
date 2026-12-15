@@ -10,4 +10,9 @@ fi
 export PROFILE=${PROFILE:-mixed}
 export GRACEFUL_STOP=${GRACEFUL_STOP:-10s}
 source "$(dirname -- "$0")/../shared/run-phases.sh"
-run_phases read/scenario.ts "$1"
+# Do not pass an empty list: the existing single-API default stays unchanged.
+if [[ ${BASE_URLS+x} ]]; then
+  run_phases read/scenario.ts "$1" -e "BASE_URLS=$BASE_URLS"
+else
+  run_phases read/scenario.ts "$1"
+fi

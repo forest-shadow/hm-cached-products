@@ -21,16 +21,11 @@ run_phase() {
 
   # Matching starts/completions is checked in the report, in addition to k6's
   # own thresholds. An invalid preparation must stop before measurement.
-  python3 - "$run_dir/$summary" "$phase" "$exit_code" <<'PYTHON'
-import json
-import sys
-
-path, phase, exit_code = sys.argv[1:]
-with open(path) as source:
-    report = json.load(source)
-if exit_code != "0" or report["phase"] != phase or report["valid"] is not True:
-    raise SystemExit(f"Invalid {phase}: k6 exit={exit_code}, checks={report['checks']}; inspect {path}")
-PYTHON
+  if [[ $exit_code != 0 ]] || ! jq -e -s --arg phase "$phase" \
+      'length == 1 and (.[0] | .phase == $phase and .valid == true)' "$run_dir/$summary" >/dev/null; then
+    printf 'Invalid %s: k6 exit=%s; inspect %s\n' "$phase" "$exit_code" "$run_dir/$summary" >&2
+    return 1
+  fi
 }
 
 # Called by each public run.sh with a fixed scenario and optional env arguments.

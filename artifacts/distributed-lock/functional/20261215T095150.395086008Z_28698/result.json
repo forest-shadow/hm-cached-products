@@ -1,0 +1,1905 @@
+{
+  "schema_version": 1,
+  "started_at_utc": "2026-12-15T09:51:50.395086008Z",
+  "finished_at_utc": "2026-12-15T09:51:57.384507461Z",
+  "commit": "3e86f037b91deed7e2d95fe551631de037692c7e",
+  "working_tree_dirty": true,
+  "passed": true,
+  "clients_per_coordinated_wave": 30,
+  "settings": {
+    "api": "three in-process HTTP servers, independent pools, clients, local singleflight groups and registries",
+    "api_instances_per_case": 3,
+    "barrier_timeout": "5s",
+    "coordinated_wait_timeout": "10s",
+    "fallback_wait_timeout": "500ms",
+    "fixture": "product 3, version 1, two views on fixed UTC days; stats window=all",
+    "http_timeout": "20s",
+    "lease_ttl": "20s",
+    "poll_interval": "25ms",
+    "postgres_image": "postgres:19.0-bookworm@sha256:f8b826440669ad283328d2ac8326682539eddd91867904ad5abf4ec19269d241",
+    "postgres_pool_max_open_connections_per_api": 20,
+    "product_and_stats_ttl": "5m0s",
+    "redis_image": "redis:8.12.1-alpine@sha256:87c61606a75b9881ae72965b6c1e3a6d676294877cad108035812c34b06b7434",
+    "redis_timeout": "1s",
+    "release_timeout": "1s",
+    "scope": "duplicate SQL and fill work under controlled overlap; no latency, throughput or resource benchmark",
+    "singleflight": true,
+    "source_and_singleflight_load_timeout": "15s",
+    "sql_barrier": "ACCESS EXCLUSIVE on products; one leader per API before admitting followers; release only after verified per-API misses and SQL/lease observations"
+  },
+  "cases": [
+    {
+      "scenario": "coordinated",
+      "kind": "product",
+      "distributed_lock": false,
+      "namespace": "distributed_check_1797328310395086008_28698_coordinated_false_product",
+      "wait_timeout": "10s",
+      "clients_per_cold_wave": 30,
+      "passed": true,
+      "overlap_verified": true,
+      "responses_equal": true,
+      "warm_verified": true,
+      "instances": [
+        {
+          "api": "distributed_lock_check_0",
+          "blocked_sql_queries": 1,
+          "before_barrier_release": {
+            "successful_requests": 0,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 11,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "cold_wave": {
+            "successful_requests": 10,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 1,
+            "cache_fills": 1,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 11,
+              "set": 1,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "warm_read": {
+            "successful_requests": 1,
+            "logical_misses": 0,
+            "logical_hits": 1,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 1,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          }
+        },
+        {
+          "api": "distributed_lock_check_1",
+          "blocked_sql_queries": 1,
+          "before_barrier_release": {
+            "successful_requests": 0,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 11,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "cold_wave": {
+            "successful_requests": 10,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 1,
+            "cache_fills": 1,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 11,
+              "set": 1,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "warm_read": {
+            "successful_requests": 1,
+            "logical_misses": 0,
+            "logical_hits": 1,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 1,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          }
+        },
+        {
+          "api": "distributed_lock_check_2",
+          "blocked_sql_queries": 1,
+          "before_barrier_release": {
+            "successful_requests": 0,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 11,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "cold_wave": {
+            "successful_requests": 10,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 1,
+            "cache_fills": 1,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 11,
+              "set": 1,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "warm_read": {
+            "successful_requests": 1,
+            "logical_misses": 0,
+            "logical_hits": 1,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 1,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          }
+        }
+      ],
+      "cold_wave": {
+        "successful_requests": 30,
+        "logical_misses": 30,
+        "logical_hits": 0,
+        "sql_loads": 3,
+        "cache_fills": 3,
+        "error_events": 0,
+        "redis_operations": {
+          "get_caller_deadline_errors": 0,
+          "get": 33,
+          "set": 3,
+          "acquire_acquired": 0,
+          "acquire_contended": 0,
+          "release_released": 0,
+          "release_lost": 0,
+          "errors": 0
+        },
+        "lock_events": {
+          "acquired": 0,
+          "contended": 0,
+          "fallback": 0,
+          "error": 0,
+          "release_error": 0,
+          "release_lost": 0
+        }
+      },
+      "warm_reads": {
+        "successful_requests": 3,
+        "logical_misses": 0,
+        "logical_hits": 3,
+        "sql_loads": 0,
+        "cache_fills": 0,
+        "error_events": 0,
+        "redis_operations": {
+          "get_caller_deadline_errors": 0,
+          "get": 3,
+          "set": 0,
+          "acquire_acquired": 0,
+          "acquire_contended": 0,
+          "release_released": 0,
+          "release_lost": 0,
+          "errors": 0
+        },
+        "lock_events": {
+          "acquired": 0,
+          "contended": 0,
+          "fallback": 0,
+          "error": 0,
+          "release_error": 0,
+          "release_lost": 0
+        }
+      }
+    },
+    {
+      "scenario": "coordinated",
+      "kind": "stats",
+      "distributed_lock": false,
+      "namespace": "distributed_check_1797328310395086008_28698_coordinated_false_stats",
+      "wait_timeout": "10s",
+      "clients_per_cold_wave": 30,
+      "passed": true,
+      "overlap_verified": true,
+      "responses_equal": true,
+      "warm_verified": true,
+      "instances": [
+        {
+          "api": "distributed_lock_check_0",
+          "blocked_sql_queries": 1,
+          "before_barrier_release": {
+            "successful_requests": 0,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 11,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "cold_wave": {
+            "successful_requests": 10,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 1,
+            "cache_fills": 1,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 11,
+              "set": 1,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "warm_read": {
+            "successful_requests": 1,
+            "logical_misses": 0,
+            "logical_hits": 1,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 1,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          }
+        },
+        {
+          "api": "distributed_lock_check_1",
+          "blocked_sql_queries": 1,
+          "before_barrier_release": {
+            "successful_requests": 0,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 11,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "cold_wave": {
+            "successful_requests": 10,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 1,
+            "cache_fills": 1,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 11,
+              "set": 1,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "warm_read": {
+            "successful_requests": 1,
+            "logical_misses": 0,
+            "logical_hits": 1,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 1,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          }
+        },
+        {
+          "api": "distributed_lock_check_2",
+          "blocked_sql_queries": 1,
+          "before_barrier_release": {
+            "successful_requests": 0,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 11,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "cold_wave": {
+            "successful_requests": 10,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 1,
+            "cache_fills": 1,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 11,
+              "set": 1,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "warm_read": {
+            "successful_requests": 1,
+            "logical_misses": 0,
+            "logical_hits": 1,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 1,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          }
+        }
+      ],
+      "cold_wave": {
+        "successful_requests": 30,
+        "logical_misses": 30,
+        "logical_hits": 0,
+        "sql_loads": 3,
+        "cache_fills": 3,
+        "error_events": 0,
+        "redis_operations": {
+          "get_caller_deadline_errors": 0,
+          "get": 33,
+          "set": 3,
+          "acquire_acquired": 0,
+          "acquire_contended": 0,
+          "release_released": 0,
+          "release_lost": 0,
+          "errors": 0
+        },
+        "lock_events": {
+          "acquired": 0,
+          "contended": 0,
+          "fallback": 0,
+          "error": 0,
+          "release_error": 0,
+          "release_lost": 0
+        }
+      },
+      "warm_reads": {
+        "successful_requests": 3,
+        "logical_misses": 0,
+        "logical_hits": 3,
+        "sql_loads": 0,
+        "cache_fills": 0,
+        "error_events": 0,
+        "redis_operations": {
+          "get_caller_deadline_errors": 0,
+          "get": 3,
+          "set": 0,
+          "acquire_acquired": 0,
+          "acquire_contended": 0,
+          "release_released": 0,
+          "release_lost": 0,
+          "errors": 0
+        },
+        "lock_events": {
+          "acquired": 0,
+          "contended": 0,
+          "fallback": 0,
+          "error": 0,
+          "release_error": 0,
+          "release_lost": 0
+        }
+      }
+    },
+    {
+      "scenario": "coordinated",
+      "kind": "product",
+      "distributed_lock": true,
+      "namespace": "distributed_check_1797328310395086008_28698_coordinated_true_product",
+      "wait_timeout": "10s",
+      "clients_per_cold_wave": 30,
+      "passed": true,
+      "overlap_verified": true,
+      "responses_equal": true,
+      "warm_verified": true,
+      "instances": [
+        {
+          "api": "distributed_lock_check_0",
+          "blocked_sql_queries": 0,
+          "before_barrier_release": {
+            "successful_requests": 0,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 15,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 1,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 1,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "cold_wave": {
+            "successful_requests": 10,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 16,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 1,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 1,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "warm_read": {
+            "successful_requests": 1,
+            "logical_misses": 0,
+            "logical_hits": 1,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 1,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          }
+        },
+        {
+          "api": "distributed_lock_check_1",
+          "blocked_sql_queries": 0,
+          "before_barrier_release": {
+            "successful_requests": 0,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 15,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 1,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 1,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "cold_wave": {
+            "successful_requests": 10,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 16,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 1,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 1,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "warm_read": {
+            "successful_requests": 1,
+            "logical_misses": 0,
+            "logical_hits": 1,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 1,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          }
+        },
+        {
+          "api": "distributed_lock_check_2",
+          "blocked_sql_queries": 1,
+          "before_barrier_release": {
+            "successful_requests": 0,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 12,
+              "set": 0,
+              "acquire_acquired": 1,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 1,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "cold_wave": {
+            "successful_requests": 10,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 1,
+            "cache_fills": 1,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 12,
+              "set": 1,
+              "acquire_acquired": 1,
+              "acquire_contended": 0,
+              "release_released": 1,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 1,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "warm_read": {
+            "successful_requests": 1,
+            "logical_misses": 0,
+            "logical_hits": 1,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 1,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          }
+        }
+      ],
+      "cold_wave": {
+        "successful_requests": 30,
+        "logical_misses": 30,
+        "logical_hits": 0,
+        "sql_loads": 1,
+        "cache_fills": 1,
+        "error_events": 0,
+        "redis_operations": {
+          "get_caller_deadline_errors": 0,
+          "get": 44,
+          "set": 1,
+          "acquire_acquired": 1,
+          "acquire_contended": 2,
+          "release_released": 1,
+          "release_lost": 0,
+          "errors": 0
+        },
+        "lock_events": {
+          "acquired": 1,
+          "contended": 2,
+          "fallback": 0,
+          "error": 0,
+          "release_error": 0,
+          "release_lost": 0
+        }
+      },
+      "warm_reads": {
+        "successful_requests": 3,
+        "logical_misses": 0,
+        "logical_hits": 3,
+        "sql_loads": 0,
+        "cache_fills": 0,
+        "error_events": 0,
+        "redis_operations": {
+          "get_caller_deadline_errors": 0,
+          "get": 3,
+          "set": 0,
+          "acquire_acquired": 0,
+          "acquire_contended": 0,
+          "release_released": 0,
+          "release_lost": 0,
+          "errors": 0
+        },
+        "lock_events": {
+          "acquired": 0,
+          "contended": 0,
+          "fallback": 0,
+          "error": 0,
+          "release_error": 0,
+          "release_lost": 0
+        }
+      }
+    },
+    {
+      "scenario": "coordinated",
+      "kind": "stats",
+      "distributed_lock": true,
+      "namespace": "distributed_check_1797328310395086008_28698_coordinated_true_stats",
+      "wait_timeout": "10s",
+      "clients_per_cold_wave": 30,
+      "passed": true,
+      "overlap_verified": true,
+      "responses_equal": true,
+      "warm_verified": true,
+      "instances": [
+        {
+          "api": "distributed_lock_check_0",
+          "blocked_sql_queries": 0,
+          "before_barrier_release": {
+            "successful_requests": 0,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 14,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 1,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 1,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "cold_wave": {
+            "successful_requests": 10,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 16,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 1,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 1,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "warm_read": {
+            "successful_requests": 1,
+            "logical_misses": 0,
+            "logical_hits": 1,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 1,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          }
+        },
+        {
+          "api": "distributed_lock_check_1",
+          "blocked_sql_queries": 0,
+          "before_barrier_release": {
+            "successful_requests": 0,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 15,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 1,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 1,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "cold_wave": {
+            "successful_requests": 10,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 16,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 1,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 1,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "warm_read": {
+            "successful_requests": 1,
+            "logical_misses": 0,
+            "logical_hits": 1,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 1,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          }
+        },
+        {
+          "api": "distributed_lock_check_2",
+          "blocked_sql_queries": 1,
+          "before_barrier_release": {
+            "successful_requests": 0,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 12,
+              "set": 0,
+              "acquire_acquired": 1,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 1,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "cold_wave": {
+            "successful_requests": 10,
+            "logical_misses": 10,
+            "logical_hits": 0,
+            "sql_loads": 1,
+            "cache_fills": 1,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 12,
+              "set": 1,
+              "acquire_acquired": 1,
+              "acquire_contended": 0,
+              "release_released": 1,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 1,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "warm_read": {
+            "successful_requests": 1,
+            "logical_misses": 0,
+            "logical_hits": 1,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 1,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          }
+        }
+      ],
+      "cold_wave": {
+        "successful_requests": 30,
+        "logical_misses": 30,
+        "logical_hits": 0,
+        "sql_loads": 1,
+        "cache_fills": 1,
+        "error_events": 0,
+        "redis_operations": {
+          "get_caller_deadline_errors": 0,
+          "get": 44,
+          "set": 1,
+          "acquire_acquired": 1,
+          "acquire_contended": 2,
+          "release_released": 1,
+          "release_lost": 0,
+          "errors": 0
+        },
+        "lock_events": {
+          "acquired": 1,
+          "contended": 2,
+          "fallback": 0,
+          "error": 0,
+          "release_error": 0,
+          "release_lost": 0
+        }
+      },
+      "warm_reads": {
+        "successful_requests": 3,
+        "logical_misses": 0,
+        "logical_hits": 3,
+        "sql_loads": 0,
+        "cache_fills": 0,
+        "error_events": 0,
+        "redis_operations": {
+          "get_caller_deadline_errors": 0,
+          "get": 3,
+          "set": 0,
+          "acquire_acquired": 0,
+          "acquire_contended": 0,
+          "release_released": 0,
+          "release_lost": 0,
+          "errors": 0
+        },
+        "lock_events": {
+          "acquired": 0,
+          "contended": 0,
+          "fallback": 0,
+          "error": 0,
+          "release_error": 0,
+          "release_lost": 0
+        }
+      }
+    },
+    {
+      "scenario": "wait_timeout",
+      "kind": "product",
+      "distributed_lock": true,
+      "namespace": "distributed_check_1797328310395086008_28698_wait_timeout_true_product",
+      "wait_timeout": "500ms",
+      "clients_per_cold_wave": 3,
+      "passed": true,
+      "overlap_verified": true,
+      "responses_equal": true,
+      "warm_verified": true,
+      "instances": [
+        {
+          "api": "distributed_lock_check_0",
+          "blocked_sql_queries": 1,
+          "before_barrier_release": {
+            "successful_requests": 0,
+            "logical_misses": 1,
+            "logical_hits": 0,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 1,
+            "redis_operations": {
+              "get_caller_deadline_errors": 1,
+              "get": 23,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 1,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 1
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 1,
+              "fallback": 1,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "cold_wave": {
+            "successful_requests": 1,
+            "logical_misses": 1,
+            "logical_hits": 0,
+            "sql_loads": 1,
+            "cache_fills": 0,
+            "error_events": 1,
+            "redis_operations": {
+              "get_caller_deadline_errors": 1,
+              "get": 23,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 1,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 1
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 1,
+              "fallback": 1,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "warm_read": {
+            "successful_requests": 1,
+            "logical_misses": 0,
+            "logical_hits": 1,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 1,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          }
+        },
+        {
+          "api": "distributed_lock_check_1",
+          "blocked_sql_queries": 1,
+          "before_barrier_release": {
+            "successful_requests": 0,
+            "logical_misses": 1,
+            "logical_hits": 0,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 1,
+            "redis_operations": {
+              "get_caller_deadline_errors": 1,
+              "get": 23,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 1,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 1
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 1,
+              "fallback": 1,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "cold_wave": {
+            "successful_requests": 1,
+            "logical_misses": 1,
+            "logical_hits": 0,
+            "sql_loads": 1,
+            "cache_fills": 0,
+            "error_events": 1,
+            "redis_operations": {
+              "get_caller_deadline_errors": 1,
+              "get": 23,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 1,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 1
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 1,
+              "fallback": 1,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "warm_read": {
+            "successful_requests": 1,
+            "logical_misses": 0,
+            "logical_hits": 1,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 1,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          }
+        },
+        {
+          "api": "distributed_lock_check_2",
+          "blocked_sql_queries": 1,
+          "before_barrier_release": {
+            "successful_requests": 0,
+            "logical_misses": 1,
+            "logical_hits": 0,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 3,
+              "set": 0,
+              "acquire_acquired": 1,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 1,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "cold_wave": {
+            "successful_requests": 1,
+            "logical_misses": 1,
+            "logical_hits": 0,
+            "sql_loads": 1,
+            "cache_fills": 1,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 3,
+              "set": 1,
+              "acquire_acquired": 1,
+              "acquire_contended": 0,
+              "release_released": 1,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 1,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "warm_read": {
+            "successful_requests": 1,
+            "logical_misses": 0,
+            "logical_hits": 1,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 1,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          }
+        }
+      ],
+      "cold_wave": {
+        "successful_requests": 3,
+        "logical_misses": 3,
+        "logical_hits": 0,
+        "sql_loads": 3,
+        "cache_fills": 1,
+        "error_events": 2,
+        "redis_operations": {
+          "get_caller_deadline_errors": 2,
+          "get": 49,
+          "set": 1,
+          "acquire_acquired": 1,
+          "acquire_contended": 2,
+          "release_released": 1,
+          "release_lost": 0,
+          "errors": 2
+        },
+        "lock_events": {
+          "acquired": 1,
+          "contended": 2,
+          "fallback": 2,
+          "error": 0,
+          "release_error": 0,
+          "release_lost": 0
+        }
+      },
+      "warm_reads": {
+        "successful_requests": 3,
+        "logical_misses": 0,
+        "logical_hits": 3,
+        "sql_loads": 0,
+        "cache_fills": 0,
+        "error_events": 0,
+        "redis_operations": {
+          "get_caller_deadline_errors": 0,
+          "get": 3,
+          "set": 0,
+          "acquire_acquired": 0,
+          "acquire_contended": 0,
+          "release_released": 0,
+          "release_lost": 0,
+          "errors": 0
+        },
+        "lock_events": {
+          "acquired": 0,
+          "contended": 0,
+          "fallback": 0,
+          "error": 0,
+          "release_error": 0,
+          "release_lost": 0
+        }
+      }
+    },
+    {
+      "scenario": "wait_timeout",
+      "kind": "stats",
+      "distributed_lock": true,
+      "namespace": "distributed_check_1797328310395086008_28698_wait_timeout_true_stats",
+      "wait_timeout": "500ms",
+      "clients_per_cold_wave": 3,
+      "passed": true,
+      "overlap_verified": true,
+      "responses_equal": true,
+      "warm_verified": true,
+      "instances": [
+        {
+          "api": "distributed_lock_check_0",
+          "blocked_sql_queries": 1,
+          "before_barrier_release": {
+            "successful_requests": 0,
+            "logical_misses": 1,
+            "logical_hits": 0,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 22,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 1,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 1,
+              "fallback": 1,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "cold_wave": {
+            "successful_requests": 1,
+            "logical_misses": 1,
+            "logical_hits": 0,
+            "sql_loads": 1,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 22,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 1,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 1,
+              "fallback": 1,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "warm_read": {
+            "successful_requests": 1,
+            "logical_misses": 0,
+            "logical_hits": 1,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 1,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          }
+        },
+        {
+          "api": "distributed_lock_check_1",
+          "blocked_sql_queries": 1,
+          "before_barrier_release": {
+            "successful_requests": 0,
+            "logical_misses": 1,
+            "logical_hits": 0,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 22,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 1,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 1,
+              "fallback": 1,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "cold_wave": {
+            "successful_requests": 1,
+            "logical_misses": 1,
+            "logical_hits": 0,
+            "sql_loads": 1,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 22,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 1,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 1,
+              "fallback": 1,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "warm_read": {
+            "successful_requests": 1,
+            "logical_misses": 0,
+            "logical_hits": 1,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 1,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          }
+        },
+        {
+          "api": "distributed_lock_check_2",
+          "blocked_sql_queries": 1,
+          "before_barrier_release": {
+            "successful_requests": 0,
+            "logical_misses": 1,
+            "logical_hits": 0,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 3,
+              "set": 0,
+              "acquire_acquired": 1,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 1,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "cold_wave": {
+            "successful_requests": 1,
+            "logical_misses": 1,
+            "logical_hits": 0,
+            "sql_loads": 1,
+            "cache_fills": 1,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 3,
+              "set": 1,
+              "acquire_acquired": 1,
+              "acquire_contended": 0,
+              "release_released": 1,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 1,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          },
+          "warm_read": {
+            "successful_requests": 1,
+            "logical_misses": 0,
+            "logical_hits": 1,
+            "sql_loads": 0,
+            "cache_fills": 0,
+            "error_events": 0,
+            "redis_operations": {
+              "get_caller_deadline_errors": 0,
+              "get": 1,
+              "set": 0,
+              "acquire_acquired": 0,
+              "acquire_contended": 0,
+              "release_released": 0,
+              "release_lost": 0,
+              "errors": 0
+            },
+            "lock_events": {
+              "acquired": 0,
+              "contended": 0,
+              "fallback": 0,
+              "error": 0,
+              "release_error": 0,
+              "release_lost": 0
+            }
+          }
+        }
+      ],
+      "cold_wave": {
+        "successful_requests": 3,
+        "logical_misses": 3,
+        "logical_hits": 0,
+        "sql_loads": 3,
+        "cache_fills": 1,
+        "error_events": 0,
+        "redis_operations": {
+          "get_caller_deadline_errors": 0,
+          "get": 47,
+          "set": 1,
+          "acquire_acquired": 1,
+          "acquire_contended": 2,
+          "release_released": 1,
+          "release_lost": 0,
+          "errors": 0
+        },
+        "lock_events": {
+          "acquired": 1,
+          "contended": 2,
+          "fallback": 2,
+          "error": 0,
+          "release_error": 0,
+          "release_lost": 0
+        }
+      },
+      "warm_reads": {
+        "successful_requests": 3,
+        "logical_misses": 0,
+        "logical_hits": 3,
+        "sql_loads": 0,
+        "cache_fills": 0,
+        "error_events": 0,
+        "redis_operations": {
+          "get_caller_deadline_errors": 0,
+          "get": 3,
+          "set": 0,
+          "acquire_acquired": 0,
+          "acquire_contended": 0,
+          "release_released": 0,
+          "release_lost": 0,
+          "errors": 0
+        },
+        "lock_events": {
+          "acquired": 0,
+          "contended": 0,
+          "fallback": 0,
+          "error": 0,
+          "release_error": 0,
+          "release_lost": 0
+        }
+      }
+    }
+  ],
+  "responses_match_across_modes": true
+}

@@ -40,6 +40,14 @@ export function parseDuration(raw: string, name: string): Duration {
   return { text: raw, ms };
 }
 
+export function parseBaseURL(raw: string, name = 'BASE_URL'): string {
+  const url = raw.replace(/\/+$/, '');
+  if (!/^https?:\/\/[^\s/?#@:]+(?::\d+)?(?:\/[^\s?#]*)?$/.test(url)) {
+    throw new Error(`${name} must be an HTTP(S) URL without credentials, query or fragment`);
+  }
+  return url;
+}
+
 // requestsPerIteration reserves enough drain time for sequential HTTP calls.
 // Warm-up and measurement are still separate processes, selected by PHASE.
 export function readRunConfig(env: Environment, requestsPerIteration = 1): RunConfig {
@@ -61,10 +69,7 @@ export function readRunConfig(env: Environment, requestsPerIteration = 1): RunCo
   if (expectedIterations < 1 || !Number.isSafeInteger(Math.ceil(expectedIterations) + 1)) {
     throw new Error('RATE × DURATION must produce at least one iteration and fit safe count bounds');
   }
-  const baseURL = (env.BASE_URL ?? 'http://api:8080').replace(/\/+$/, '');
-  if (!/^https?:\/\/[^\s/?#@:]+(?::\d+)?(?:\/[^\s?#]*)?$/.test(baseURL)) {
-    throw new Error('BASE_URL must be an HTTP(S) URL without credentials, query or fragment');
-  }
+  const baseURL = parseBaseURL(env.BASE_URL ?? 'http://api:8080');
   const summaryPath = env.SUMMARY_PATH ?? 'k6-summary.json';
   if (!summaryPath || ['stdout', 'stderr'].includes(summaryPath)) {
     throw new Error('SUMMARY_PATH must be a file path');

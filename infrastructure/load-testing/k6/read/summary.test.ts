@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { countBounds, readConfig } from './workload.ts';
-import { createSummaryOutput } from './summary.ts';
+import { createSummaryOutput, formatSummary } from './summary.ts';
 import type { Config } from './workload.ts';
 import type { ReadReport, K6Summary } from './summary.ts';
 
@@ -73,6 +73,20 @@ test('an unfinished request invalidates the run even when individual thresholds 
   assert.equal(result.checks.all_started_completed, false);
   assert.equal(result.traffic.without_completion, 1);
   assert.equal(result.valid, false);
+});
+
+test('read reports preserve all API targets for a multi-instance experiment', () => {
+  const config = readConfig({ DURATION: '1s', BASE_URLS: 'http://api:8080,http://api-2:8080,http://api-3:8080' });
+  const outputs = createSummaryOutput(measurement(), config, countBounds(config));
+  const saved = JSON.parse(outputs[config.summaryPath]) as ReadReport;
+  assert.deepEqual(saved.config.base_urls, config.baseURLs);
+  assert.match(outputs['k6-summary.md'], /API targets .*http:\/\/api:8080, http:\/\/api-2:8080, http:\/\/api-3:8080/);
+});
+
+test('older saved summaries can still be formatted without recorded API targets', () => {
+  const saved = report(measurement());
+  delete saved.config.base_urls;
+  assert.match(formatSummary(saved), /API targets .*not recorded; see run context/);
 });
 
 test('a wrong route distribution or failed threshold invalidates the run', () => {

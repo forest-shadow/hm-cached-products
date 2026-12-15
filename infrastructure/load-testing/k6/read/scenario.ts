@@ -13,7 +13,7 @@ import exec from 'k6/execution';
 import { Counter, Gauge, Rate, Trend } from 'k6/metrics';
 
 import { isJSON, isTimeout, responseJSON } from '../shared/http.ts';
-import { countBounds, isValidResponseBody, readConfig, selectRequest } from './workload.ts';
+import { countBounds, isValidResponseBody, readConfig, selectBaseURL, selectRequest } from './workload.ts';
 import type { Popularity, Route, TrafficCounts, WorkloadRequest } from './workload.ts';
 import { createSummaryOutput } from './summary.ts';
 import type { K6Summary, SummaryOutput } from './summary.ts';
@@ -121,7 +121,7 @@ export function requestOnce(): void {
   const tags = { route: request.route, popularity: request.popularity };
   recordRequestStarted(request, tags);
 
-  const response = sendRequest(request, tags);
+  const response = sendRequest(request, tags, selectBaseURL(iteration, config.baseURLs));
   // Timestamp HTTP completion before JSON checks so their processing time
   // cannot move an already received response from the load window into the drain.
   const responseCompletedAt = Date.now();
@@ -167,8 +167,8 @@ function recordRequestStarted(request: WorkloadRequest, tags: RequestTags): void
 
 // Disable redirects to preserve the one-iteration, one-HTTP-request rule.
 // The name tag groups HTTP metrics by route template without individual IDs.
-function sendRequest(request: WorkloadRequest, tags: RequestTags): Response {
-  return http.get(`${config.baseURL}${request.path}`, {
+function sendRequest(request: WorkloadRequest, tags: RequestTags, baseURL: string): Response {
+  return http.get(`${baseURL}${request.path}`, {
     timeout: config.timeout.text,
     redirects: 0,
     responseCallback: expectedStatus,

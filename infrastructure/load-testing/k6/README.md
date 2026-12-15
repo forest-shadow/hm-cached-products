@@ -7,9 +7,9 @@
 
 У каждого сценария свои `scenario.ts`, `workload.ts`, `summary.ts`, тесты и `run.sh`. Они описывают действия HTTP-клиента и запускаются против уже подготовленного API. Общие функции находятся непосредственно в `shared/`, инструменты TypeScript и npm — в корне этого каталога.
 
-Организация конкретных экспериментов вынесена в [experiments/](experiments/README.md): `baseline-pilot.sh` готовит стенд и запускает пилот чтения, `baseline-load.sh` запускает сессию baseline на 20 и 200 RPS с отдельными результатами каждого уровня, `cache-aside-load.sh` выполняет повторы Cache-Aside без singleflight с теми же параметрами нагрузки, что и сохранённый baseline, `update-comparison.sh` переключает стратегии API и запускает обновления. Команды Taskfile: `go tool task load:pilot`, `go tool task load:baseline`, `go tool task load:cache-aside` и `go tool task load:update`. Объединение перекрывающихся промахов проверяет [интеграционный Go-тест](../../../tests/integration/singleflight/README.md), входящий в `go tool task test:integration`. Режим приложения, инфраструктура и путь артефактов относятся к эксперименту; добавление кэша само по себе не требует копии сценария чтения.
+Организация конкретных экспериментов вынесена в [experiments/](experiments/README.md): `baseline-pilot.sh` готовит стенд и запускает пилот чтения, `baseline-load.sh` запускает сессию baseline на 20 и 200 RPS с отдельными результатами каждого уровня, `cache-aside-load.sh` выполняет повторы Cache-Aside без singleflight с теми же параметрами нагрузки, что и сохранённый baseline, `distributed-lock-load.sh` сравнивает аренду off/on на трёх API с общим сценарием чтения, `update-comparison.sh` переключает стратегии API и запускает обновления. Команды Taskfile: `go tool task load:pilot`, `go tool task load:baseline`, `go tool task load:cache-aside`, `go tool task load:distributed-lock` и `go tool task load:update`. Объединение перекрывающихся промахов проверяет [интеграционный Go-тест](../../../tests/integration/singleflight/README.md), входящий в `go tool task test:integration`. Режим приложения, инфраструктура и путь артефактов относятся к эксперименту; добавление кэша само по себе не требует копии сценария чтения.
 
-Контролируемые проверки singleflight и межузловой аренды, границы их результатов и план отдельного нагрузочного сравнения описаны в [методике защиты от лавины запросов](../../../docs/load-testing/stampede-protection.md).
+Контролируемые проверки singleflight и межузловой аренды, границы их результатов, нагрузочное сравнение Distributed Lock и план сравнения локального singleflight описаны в [методике защиты от лавины запросов](../../../docs/load-testing/stampede-protection.md).
 
 ## Общие модули
 
@@ -44,7 +44,7 @@ npm --prefix infrastructure/load-testing/k6 run typecheck
 
 Команда `typecheck` проверяет два окружения последовательно: `tsconfig.json` описывает рабочие модули k6, а `tsconfig.test.json` — тесты Node.js и импортируемые ими чистые модули. Глобальные объекты Node.js не становятся доступными в типах нагрузочного сценария.
 
-Проверить чистые функции конфигурации, правил обоих сценариев, контрактов ответа и отчётов:
+Проверить чистые функции конфигурации, правил обоих сценариев, контрактов ответа и отчётов, а также оркестрацию Distributed Lock с подставными командами без доступа к Docker/БД. Проверка оркестрации находится отдельно в [tests/experiments/distributed-lock-load.test.ts](tests/experiments/distributed-lock-load.test.ts):
 
 ```bash
 npm --prefix infrastructure/load-testing/k6 test
@@ -58,6 +58,6 @@ npm --prefix infrastructure/load-testing/k6 test
 K6_BINARY="$(command -v k6)" npm --prefix infrastructure/load-testing/k6 run test:smoke
 ```
 
-Без `K6_BINARY` runtime-тест явно пропускается. Mock проверяет профили обоих сценариев, обе фазы, конфликты версий без повторов, неправильный JSON-контракт при HTTP 200, HTTP 500, тайм-ауты, завершение последних запросов и нехватку VU. Он не использует БД или API проекта, удаляет временные отчёты и не измеряет производительность приложения.
+Без `K6_BINARY` runtime-тест явно пропускается. Mock проверяет профили обоих сценариев, распределение чтения по трём адресам, обе фазы, конфликты версий без повторов, неправильный JSON-контракт при HTTP 200, HTTP 500, тайм-ауты, завершение последних запросов и нехватку VU. Он не использует БД или API проекта, удаляет временные отчёты и не измеряет производительность приложения.
 
 Механизм записи JSON реализован через стандартный [`handleSummary()`](https://grafana.com/docs/k6/latest/results-output/end-of-test/custom-summary/); `--summary-export` не нужен. Комментарии в коде объясняют фазы, правила нагрузки, тайм-ауты и пользовательские метрики; численные результаты эксперимента хранятся отдельно от сценария.

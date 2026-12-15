@@ -71,7 +71,7 @@ RATE=50 MEASURE_DURATION=30s bash infrastructure/load-testing/k6/experiments/upd
 
 ## Ручной запуск каждой стратегии
 
-Команды выполняем из корня репозитория. Нужны те же Docker Compose, Bash, Python 3 и мониторинг, что для [ручной подготовки baseline](../experiments/README.md#ручная-подготовка-baseline).
+Команды выполняем из корня репозитория. Нужны те же Docker Compose, Bash, jq и мониторинг, что для [ручной подготовки baseline](../experiments/README.md#ручная-подготовка-baseline).
 
 ```bash
 export APP_POSTGRES_DSN='postgres://postgres:postgres@postgres:5432/products_benchmark?sslmode=disable&connect_timeout=5'

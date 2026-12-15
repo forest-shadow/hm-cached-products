@@ -10,8 +10,8 @@ storage:
 scrape_configs:
   - job_name: api
     metrics_path: /metrics
-    static_configs:
-      - targets: ["api:8080"]
+    file_sd_configs:
+      - files: ["/etc/prometheus/api-targets.yml"]
 
   - job_name: postgres
     metrics_path: /metrics

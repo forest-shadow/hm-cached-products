@@ -19,6 +19,7 @@ export APP_POSTGRES_DSN='postgres://postgres:postgres@postgres:5432/products_ben
 # Baseline must bypass Redis even when caching is enabled in the parent environment.
 export APP_REDIS_ADDR=''
 export BASE_URL=http://api:8080
+unset BASE_URLS # This control measures the existing single-API stack.
 export PROFILE=${PROFILE:-mixed}
 export PREPARATION_DURATION=${PREPARATION_DURATION:-10s}
 export MEASURE_DURATION=${MEASURE_DURATION:-2m}

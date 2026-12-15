@@ -7,7 +7,7 @@
   },
   "scripts": {
     "typecheck": "tsc --project tsconfig.json && tsc --project tsconfig.test.json",
-    "test": "node --experimental-strip-types --test read/workload.test.ts read/summary.test.ts update/workload.test.ts update/summary.test.ts",
+    "test": "node --experimental-strip-types --test read/workload.test.ts read/summary.test.ts update/workload.test.ts update/summary.test.ts tests/experiments/distributed-lock-load.test.ts",
     "test:smoke": "node --experimental-strip-types --test read/smoke.test.ts update/smoke.test.ts"
   },
   "devDependencies": {

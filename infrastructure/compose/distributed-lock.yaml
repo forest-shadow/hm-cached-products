@@ -1,0 +1,25 @@
+# Used together with compose.yaml by distributed-lock-load.sh only.
+services:
+  api:
+    # Build once and share exactly this image between all three API services.
+    image: &api-image hm-cached-products-distributed-lock-api:local
+
+  api-2:
+    extends:
+      file: compose.yaml
+      service: api
+    image: *api-image
+    ports: !override
+      - "127.0.0.1:18081:8080"
+
+  api-3:
+    extends:
+      file: compose.yaml
+      service: api
+    image: *api-image
+    ports: !override
+      - "127.0.0.1:18082:8080"
+
+  prometheus:
+    volumes:
+      - ./infrastructure/monitoring/prometheus/targets/distributed-lock.yml:/etc/prometheus/api-targets.yml:ro

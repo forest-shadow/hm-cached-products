@@ -21,6 +21,9 @@ import (
 func TestMonitoringIntegration(t *testing.T) {
 	stack := newMonitoringStack(t)
 	stack.mustCompose(t, 2*time.Minute, "up", "-d", "--wait", "--wait-timeout", "120")
+	t.Run("APITargets", func(t *testing.T) {
+		testAPITargets(t, stack, []string{"api:8080"})
+	})
 	t.Run("PostgresExporter", func(t *testing.T) {
 		testPostgresExporter(t, stack)
 	})
@@ -101,14 +104,19 @@ type monitoringStack struct {
 	args []string
 }
 
-func newMonitoringStack(t *testing.T) *monitoringStack {
+func newMonitoringStack(t *testing.T, overlays ...string) *monitoringStack {
 	t.Helper()
 	// go test runs each package from its source directory.
 	root := repositoryRoot(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
 	// Select the repository file explicitly, ignoring COMPOSE_FILE overrides.
-	body, err := dockerCommand(ctx, root, "compose", "-f", filepath.Join(root, "compose.yaml"), "config", "--format", "json")
+	args := []string{"compose", "-f", filepath.Join(root, "compose.yaml")}
+	for _, overlay := range overlays {
+		args = append(args, "-f", filepath.Join(root, overlay))
+	}
+	args = append(args, "config", "--format", "json")
+	body, err := dockerCommand(ctx, root, args...)
 	if err != nil {
 		t.Fatalf("read monitoring configuration (Docker Compose is required): %v", err)
 	}

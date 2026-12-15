@@ -2,7 +2,7 @@
 // validation results. No k6 runtime dependencies are needed, so Node tests
 // can verify these functions without running the API.
 
-import { iterationBounds, readRunConfig } from '../shared/config.ts';
+import { iterationBounds, parseBaseURL, readRunConfig } from '../shared/config.ts';
 import type { Environment, RunConfig } from '../shared/config.ts';
 import { isProductResponse } from '../shared/product-response.ts';
 export { parseDuration } from '../shared/config.ts';
@@ -14,6 +14,7 @@ type JsonObject = Record<string, unknown>;
 
 /** Shared run settings plus the read workload GET mix and expected volume. */
 export interface Config extends RunConfig {
+  baseURLs: string[];
   profile: WorkloadProfile;
   expectedRequests: number;
 }
@@ -61,7 +62,19 @@ export function readConfig(env: Environment): Config {
   if (!(PROFILES as readonly string[]).includes(profile)) {
     throw new Error(`PROFILE must be one of: ${PROFILES.join(', ')}`);
   }
-  return { ...common, profile: profile as WorkloadProfile, expectedRequests: common.expectedIterations };
+  const baseURLs = env.BASE_URLS === undefined
+    ? [common.baseURL]
+    : env.BASE_URLS.split(',').map((url) => parseBaseURL(url.trim(), 'BASE_URLS entry'));
+  if (new Set(baseURLs).size !== baseURLs.length) {
+    throw new Error('BASE_URLS must contain distinct API addresses');
+  }
+  return { ...common, baseURLs, profile: profile as WorkloadProfile, expectedRequests: common.expectedIterations };
+}
+
+// Select by the global iteration, without per-VU connection affinity or an
+// additional proxy. RATE remains the total offered RPS across all addresses.
+export function selectBaseURL(iteration: number, baseURLs: readonly string[]): string {
+  return baseURLs[iteration % baseURLs.length];
 }
 
 // The global iteration number produces a reproducible request sequence

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { countBounds, expectedCounts, PROFILES, readConfig, selectRequest, isValidResponseBody } from './workload.ts';
+import { countBounds, expectedCounts, PROFILES, readConfig, selectBaseURL, selectRequest, isValidResponseBody } from './workload.ts';
 import type { Route, WorkloadRequest } from './workload.ts';
 
 test('mixed blocks contain the required route and popularity shares', () => {
@@ -66,6 +66,34 @@ test('configuration fails early for typos, unsafe values and incompatible timeou
   assert.deepEqual(countBounds(readConfig({})), {
     lower: expectedCounts(2399, 'mixed'), upper: expectedCounts(2401, 'mixed'),
   });
+});
+
+test('multi-API addressing validates targets and keeps the single-API default', () => {
+  assert.deepEqual(readConfig({}).baseURLs, ['http://api:8080']);
+  assert.deepEqual(readConfig({ BASE_URL: 'http://custom:8080/' }).baseURLs, ['http://custom:8080']);
+  const config = readConfig({ BASE_URLS: 'http://api:8080/, http://api-2:8080, http://api-3:8080' });
+  assert.deepEqual(config.baseURLs, ['http://api:8080', 'http://api-2:8080', 'http://api-3:8080']);
+  for (const list of ['', 'http://api:8080,', 'http://api:8080,http://api:8080/',
+    'http://api:8080,http://user:password@api-2:8080', 'http://api:8080,http://api-2?x=1']) {
+    assert.throws(() => readConfig({ BASE_URLS: list }), list);
+  }
+});
+
+test('round-robin spreads the same route/hot-key mix over independent APIs', () => {
+  const { baseURLs } = readConfig({ BASE_URLS: 'http://api:8080,http://api-2:8080,http://api-3:8080' });
+  for (const profile of PROFILES) {
+    const targets = baseURLs.map(() => ({ requests: 0, product: 0, stats: 0, hot: 0 }));
+    for (let i = 0; i < 600; i++) {
+      const target = targets[baseURLs.indexOf(selectBaseURL(i, baseURLs))];
+      const request = selectRequest(i, profile);
+      target.requests++; target[request.route]++;
+      if (request.popularity === 'hot') target.hot++;
+    }
+    const total = expectedCounts(600, profile);
+    for (const target of targets) {
+      assert.deepEqual(target, Object.fromEntries(Object.entries(total).map(([key, n]) => [key, n / 3])));
+    }
+  }
 });
 
 const productRequest: Pick<WorkloadRequest, 'route' | 'id'> = { route: 'product', id: 7 };

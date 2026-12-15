@@ -14,6 +14,7 @@ interface ReportChecks {
 }
 
 interface ReportConfig {
+  base_urls?: string[]; // Absent in older saved summaries with schema_version=1.
   profile: WorkloadProfile;
   offered_rps: number;
   pre_allocated_vus: number;
@@ -95,6 +96,7 @@ export function formatSummary(report: ReadReport): string {
     `# k6 ${report.phase}: ${report.valid ? 'PASS' : 'FAIL'}`,
     `Profile: ${config.profile} | Duration: ${config.duration} | Offered RPS: ${formatNumber(config.offered_rps)} | VUs: ${config.pre_allocated_vus}\n` +
       `Request timeout: ${config.request_timeout} | Graceful stop: ${config.graceful_stop}`,
+    `API targets (round-robin by global iteration): ${config.base_urls?.join(', ') ?? 'not recorded; see run context'}`,
     '## Planned workload\n\n' +
       'One iteration sends one HTTP GET.\n\n' +
       '```text\n' +
@@ -139,7 +141,7 @@ export function formatSummary(report: ReadReport): string {
       'Latency includes sending, waiting, and receiving; connection setup is measured separately. N/A means unavailable data.',
   ];
   if (failedThresholds.length > 0) {
-    sections.splice(4, 0, '### Failed thresholds\n\n' + failedThresholds.join('\n'));
+    sections.splice(5, 0, '### Failed thresholds\n\n' + failedThresholds.join('\n'));
   }
   return sections.join('\n\n') + '\n';
 }
@@ -193,6 +195,7 @@ function buildReport(
     valid: Object.values(checks).every(Boolean),
     checks,
     config: {
+      base_urls: config.baseURLs,
       profile: config.profile,
       offered_rps: config.rate,
       pre_allocated_vus: config.vus,
@@ -200,7 +203,6 @@ function buildReport(
       request_timeout: config.timeout.text,
       graceful_stop: config.gracefulStop.text,
       expected_requests: config.expectedRequests,
-      // Record BASE_URL in the run's README alongside other test environment details.
     },
     // UTC boundaries allow server metrics to be exported for the same interval.
     window: {

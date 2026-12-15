@@ -2,6 +2,8 @@
 
 [scenario.ts](scenario.ts) создаёт воспроизводимую нагрузку на чтение карточек и статистики. [run.sh](run.sh) задаёт параметры нагрузки чтения и через общий [run-phases.sh](../shared/run-phases.sh) запускает подготовку и измерение, сохраняет результаты и проверяет пригодность обеих фаз.
 
+По умолчанию запросы идут на один `BASE_URL`. Необязательный `BASE_URLS` задаёт непустой список различных HTTP(S)-адресов через запятую и имеет приоритет при выборе адреса запроса. Адрес выбирается round-robin по глобальному номеру итерации, независимо от VU; общий профиль запросов сохраняется. `RATE` относится ко всем адресам вместе. `run.sh` передаёт список в обе фазы, а JSON/Markdown summary сохраняют адреса как `config.base_urls`. Так [эксперимент Distributed Lock](../experiments/README.md#сравнение-distributed-lock-на-трёх-api) использует существующий сценарий для трёх API без копии клиентского кода. Обычные baseline и Cache-Aside фиксируют один API и сбрасывают унаследованный `BASE_URLS`.
+
 Выбор инструментов и распределение ответственности закреплены в [стратегии тестирования](../../../../docs/testing-strategy.md). Методика эксперимента описана в [baseline-and-cache-load-testing.md](<../../../../docs/load-testing/baseline-and-cache-load-testing.md>), серверные показатели — в контрактах [API и PostgreSQL](../../../../docs/observability/baseline-metrics.md) и [кеша и Redis-клиента](../../../../docs/observability/cache-metrics.md).
 
 Участники теста, модель нагрузки, выполнение запросов и обработка результатов разобраны в статье [«Как работает k6»](../../../../docs/articles/k6-load-test-execution.md).
@@ -97,7 +99,7 @@
 
 Сценарий работает с готовым HTTP API: baseline без кэша, Redis или L1 + L2 выбираются конфигурацией приложения. `run.sh` использует `--no-deps` и не запускает и не перенастраивает API. Для сопоставимых прогонов сохраняем одинаковые данные, профиль, интенсивность и бюджет VU.
 
-Для контейнерного запуска нужны Docker Compose, Bash и Python 3. k6 исполняет `read/scenario.ts` напрямую; отдельная сборка и npm-зависимости для подачи нагрузки не требуются. Node.js 22.6+ и npm нужны для разработки и тестов скрипта. Проверка типов выполняется отдельно от запуска k6.
+Для контейнерного запуска нужны Docker Compose, Bash и jq. k6 исполняет `read/scenario.ts` напрямую; отдельная сборка и npm-зависимости для подачи нагрузки не требуются. Node.js 22.6+ и npm нужны для разработки и тестов скрипта. Проверка типов выполняется отдельно от запуска k6.
 
 Подготовка инфраструктуры описана в [experiments/README.md](../experiments/README.md): [пилот baseline](../experiments/README.md#пилот-baseline) запускается через `go tool task load:pilot`, а [ручная подготовка baseline](../experiments/README.md#ручная-подготовка-baseline) позволяет отдельно поднять стенд и проверить данные перед измерениями.
 
@@ -154,7 +156,7 @@ PREPARATION_DURATION=2s MEASURE_DURATION=20s \
 ```bash
 BASE_URL=http://localhost:18080 PHASE=measurement DURATION=2m \
   SUMMARY_PATH=/tmp/k6-summary.json k6 run infrastructure/load-testing/k6/read/scenario.ts
-python3 -c 'import json; r=json.load(open("/tmp/k6-summary.json")); assert r["valid"] is True, r["checks"]'
+jq -e '.valid == true' /tmp/k6-summary.json
 ```
 
 Exit code k6 тоже должен быть нулевым. `run.sh` проверяет оба условия автоматически. Для контейнерного запуска `/results` соответствует `artifacts/` репозитория; обёртка использует текущие UID/GID для записи файлов.
